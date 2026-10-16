@@ -1,0 +1,6 @@
+{
+  "name": "@healthchain/backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Express API + Prisma + Outbox Worker + Event Indexer (Phase 3)"
+}

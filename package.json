@@ -1,0 +1,29 @@
+{
+  "name": "healthchain-ehr",
+  "version": "0.1.0",
+  "private": true,
+  "description": "HealthChain EHR — Hệ thống Quản lý & Chia sẻ Hồ sơ Sức khỏe Liên cơ sở Y tế (Hybrid On-chain / Off-chain)",
+  "workspaces": [
+    "shared",
+    "contracts",
+    "backend",
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "overrides": {
+    "ws": "^8.23.0"
+  },
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "build:shared": "npm run build --workspace=shared",
+    "test:shared": "npm run test --workspace=shared",
+    "bench:shared": "npm run bench --workspace=shared",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:logs": "docker compose logs -f postgres"
+  }
+}

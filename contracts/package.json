@@ -1,0 +1,6 @@
+{
+  "name": "@healthchain/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "HealthChainRegistry smart contracts (Phase 2)"
+}
