@@ -1,0 +1,70 @@
+{
+  "name": "@healthchain/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "HealthChain EHR shared library: constants, HL7 FHIR R4 schemas, Canonical JSON, Shamir 2-of-3 (GF256), Merkle helpers",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./constants": {
+      "types": "./dist/constants/index.d.ts",
+      "default": "./dist/constants/index.js"
+    },
+    "./fhir": {
+      "types": "./dist/fhir/index.d.ts",
+      "default": "./dist/fhir/index.js"
+    },
+    "./crypto": {
+      "types": "./dist/crypto/index.d.ts",
+      "default": "./dist/crypto/index.js"
+    },
+    "./merkle": {
+      "types": "./dist/merkle/index.d.ts",
+      "default": "./dist/merkle/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "constants": [
+        "dist/constants/index.d.ts"
+      ],
+      "fhir": [
+        "dist/fhir/index.d.ts"
+      ],
+      "crypto": [
+        "dist/crypto/index.d.ts"
+      ],
+      "merkle": [
+        "dist/merkle/index.d.ts"
+      ]
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "bench": "tsx bench/crypto.bench.ts"
+  },
+  "dependencies": {
+    "ethers": "^6.17.0",
+    "merkletreejs": "^0.6.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
