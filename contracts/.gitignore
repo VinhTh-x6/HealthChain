@@ -1,0 +1,9 @@
+# Tệp triển khai của mạng phát triển cục bộ (thay đổi mỗi lần chạy node) — ABI trong deployments/abi/ được commit.
+deployments/hardhat*.json
+deployments/localhost*.json
+
+# OpenZeppelin upgrades manifest của chain local
+.openzeppelin/unknown-31337.json
+
+# Slither
+slither-report.json

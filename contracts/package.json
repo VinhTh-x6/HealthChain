@@ -2,5 +2,51 @@
   "name": "@healthchain/contracts",
   "version": "0.1.0",
   "private": true,
-  "description": "HealthChainRegistry smart contracts (Phase 2)"
+  "description": "HealthChainRegistry smart contracts (UUPS + AccessControl + EIP-712 + Merkle + Break-Glass)",
+  "exports": {
+    "./deployments/*": "./deployments/*",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "test:gas": "cross-env REPORT_GAS=true hardhat test",
+    "node": "hardhat node",
+    "deploy:local": "hardhat run scripts/deploy.ts --network localhost",
+    "seed:local": "hardhat run scripts/seed.ts --network localhost",
+    "typecheck": "hardhat typechain && tsc -p tsconfig.json --noEmit",
+    "clean": "hardhat clean",
+    "slither": "hardhat compile && slither . --config-file slither.config.json --fail-medium"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-chai-matchers": "^2.1.2",
+    "@nomicfoundation/hardhat-ethers": "^3.1.4",
+    "@nomicfoundation/hardhat-ignition": "^0.15.16",
+    "@nomicfoundation/hardhat-ignition-ethers": "^0.15.17",
+    "@nomicfoundation/hardhat-network-helpers": "^1.1.2",
+    "@nomicfoundation/hardhat-toolbox": "^6.1.2",
+    "@nomicfoundation/hardhat-verify": "^2.1.4",
+    "@nomicfoundation/ignition-core": "^0.15.15",
+    "@openzeppelin/hardhat-upgrades": "^3.9.1",
+    "@typechain/ethers-v6": "^0.5.1",
+    "@typechain/hardhat": "^9.1.0",
+    "@types/chai": "^4.3.20",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22.20.7",
+    "chai": "^4.5.0",
+    "cross-env": "^7.0.3",
+    "dotenv": "^16.6.1",
+    "hardhat": "^2.30.0",
+    "hardhat-gas-reporter": "^2.3.0",
+    "solidity-coverage": "^0.8.17",
+    "ts-node": "^10.9.2",
+    "typechain": "^8.3.2",
+    "typescript": "~5.9.3"
+  },
+  "dependencies": {
+    "@healthchain/shared": "^0.1.0",
+    "@openzeppelin/contracts": "^5.6.1",
+    "@openzeppelin/contracts-upgradeable": "^5.6.1",
+    "ethers": "^6.17.0"
+  }
 }
