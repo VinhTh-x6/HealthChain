@@ -24,6 +24,11 @@
     "bench:shared": "npm run bench --workspace=shared",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
-    "db:logs": "docker compose logs -f postgres"
+    "db:logs": "docker compose logs -f postgres",
+    "db:migrate": "npm run prisma:deploy --workspace=backend",
+    "db:seed": "npm run db:seed --workspace=backend",
+    "dev:backend": "npm run dev --workspace=backend",
+    "test:backend": "npm run test --workspace=backend",
+    "bench:concurrency": "npm run bench:concurrency --workspace=backend"
   }
 }

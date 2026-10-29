@@ -34,3 +34,9 @@ Thumbs.db
 .idea/
 *.log
 npm-debug.log*
+
+# Backend (Phase 3)
+backend/src/generated/
+backend/prisma/demo-output/
+backend/bench/results/
+backend/test/.runtime/
