@@ -1,0 +1,348 @@
+// =============================================================================
+// HealthChain EHR — Lược đồ PostgreSQL 16 (SPEC §6)
+// 10 bảng nghiệp vụ + 1 bảng kỹ thuật (`chain_sync_state` — con trỏ Event Indexer).
+//
+// BẤT BIẾN BẢO MẬT: không cột nào chứa plaintext bệnh án hay DEK trần.
+//   - `health_records.ciphertext` = AES-256-GCM (mã hóa phía client), null sau Crypto-Shredding.
+//   - `wrapped_keys.wrappedDek`   = DEK đã bọc RSA-OAEP bằng khóa công khai người nhận.
+//   - `users.cccdHash`            = HMAC-SHA256(pepper, CCCD) — không lưu số CCCD rõ.
+// =============================================================================
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+  runtime      = "nodejs"
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  FACILITY_ADMIN
+  DOCTOR
+  PATIENT
+}
+
+enum AnchorStatus {
+  PENDING_ANCHOR
+  ANCHORED
+  FAILED
+  SHREDDED
+}
+
+enum KeyType {
+  PATIENT
+  CREATOR
+  SHARED
+}
+
+enum ShareType {
+  CUSTODY_MASTER
+  EMERGENCY_NODE_1
+  EMERGENCY_NODE_2
+}
+
+enum EmergencyStatus {
+  PENDING
+  APPROVED
+  EXPIRED
+}
+
+/// 4 loại theo SPEC + REGISTER_PATIENT / SHRED_RECORD để MỌI giao dịch Relayer đi qua một hàng đợi duy nhất
+/// (nonce tuần tự, retry thống nhất).
+enum OutboxJobType {
+  ANCHOR_RECORD
+  GRANT_CONSENT
+  REVOKE_CONSENT
+  LOG_ACCESS
+  REGISTER_PATIENT
+  SHRED_RECORD
+}
+
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  DONE
+  FAILED
+}
+
+enum ChainTxStatus {
+  PENDING
+  CONFIRMED
+  FAILED
+}
+
+enum BatchStatus {
+  SUBMITTING
+  ANCHORED
+  FAILED
+}
+
+enum AccessType {
+  NORMAL
+  EMERGENCY
+  SHREDDED
+  CONSENT_GRANTED
+  CONSENT_REVOKED
+}
+
+/// 1. Tài khoản người dùng (Sở Y tế, QTV cơ sở, Bác sĩ, Bệnh nhân).
+model User {
+  id                 String         @id @default(uuid()) @db.Uuid
+  email              String         @unique
+  passwordHash       String         @map("password_hash")
+  role               UserRole
+  fullName           String         @map("full_name")
+  cccdHash           String?        @unique @map("cccd_hash")
+  patientDidHash     String?        @unique @map("patient_did_hash")
+  walletAddress      String?        @unique @map("wallet_address")
+  /// Khóa công khai RSA-OAEP 2048 (SPKI DER, base64).
+  rsaPublicKey       String?        @map("rsa_public_key") @db.Text
+  /// Khóa bí mật RSA + ECDSA đã mã hóa bởi Master Key phía client (backend không giải mã được).
+  encryptedKeyBundle Json?          @map("encrypted_key_bundle")
+  facilityId         String?        @map("facility_id") @db.Uuid
+  isActive           Boolean        @default(true) @map("is_active")
+  /// Trạng thái đăng ký on-chain (bệnh nhân: `registerPatient`; bác sĩ: `registerDoctor`).
+  onChainStatus      ChainTxStatus? @map("on_chain_status")
+  createdAt          DateTime       @default(now()) @map("created_at")
+
+  facility             Facility?          @relation("FacilityMembers", fields: [facilityId], references: [id])
+  administeredFacility Facility?          @relation("FacilityAdmin")
+  patientRecords       HealthRecord[]     @relation("PatientRecords")
+  createdRecords       HealthRecord[]     @relation("CreatedRecords")
+  wrappedKeys          WrappedKey[]
+  recoveryShares       KeyRecoveryShare[]
+  patientConsents      Consent[]          @relation("PatientConsents")
+  doctorConsents       Consent[]          @relation("DoctorConsents")
+  emergencyAsPatient   EmergencyRequest[] @relation("EmergencyPatient")
+  emergencyAsRequester EmergencyRequest[] @relation("EmergencyRequester")
+  emergencyAsApprover  EmergencyRequest[] @relation("EmergencyApprover")
+
+  @@index([role])
+  @@index([facilityId])
+  @@map("users")
+}
+
+/// 2. Cơ sở y tế.
+model Facility {
+  id           String   @id @default(uuid()) @db.Uuid
+  /// Mã cơ sở dạng chữ ngắn (vd `BV-A`); on-chain dùng `encodeBytes32String(facilityCode)`.
+  facilityCode String   @unique @map("facility_code")
+  name         String
+  address      String?
+  adminUserId  String?  @unique @map("admin_user_id") @db.Uuid
+  isActive     Boolean  @default(true) @map("is_active")
+  txHash       String?  @map("tx_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  adminUser         User?              @relation("FacilityAdmin", fields: [adminUserId], references: [id])
+  members           User[]             @relation("FacilityMembers")
+  records           HealthRecord[]
+  emergencyRequests EmergencyRequest[]
+
+  @@map("facilities")
+}
+
+/// 3. Hồ sơ sức khỏe (chỉ ciphertext). Append-only versioning qua `previousRecordId`.
+model HealthRecord {
+  /// recordId bytes32 hex (0x + 64, chữ thường) — dùng trực tiếp làm lá Merkle / tham số on-chain.
+  id                 String       @id
+  patientId          String       @map("patient_id") @db.Uuid
+  creatorDoctorId    String       @map("creator_doctor_id") @db.Uuid
+  facilityId         String       @map("facility_id") @db.Uuid
+  categoryBitmask    Int          @map("category_bitmask")
+  fhirResourceType   String       @map("fhir_resource_type")
+  version            Int          @default(1)
+  /// Mỗi bản chỉ được đính chính 1 lần (chuỗi phiên bản tuyến tính, khớp Smart Contract).
+  previousRecordId   String?      @unique @map("previous_record_id")
+  previousRecordHash String?      @map("previous_record_hash")
+  amendmentReason    String?      @map("amendment_reason")
+  ciphertext         String?      @db.Text
+  iv                 String?
+  attachmentPath     String?      @map("attachment_path")
+  dataHash           String       @map("data_hash")
+  doctorSignature    String       @map("doctor_signature")
+  anchorStatus       AnchorStatus @default(PENDING_ANCHOR) @map("anchor_status")
+  merkleBatchId      BigInt?      @map("merkle_batch_id")
+  merkleProof        Json?        @map("merkle_proof")
+  txHash             String?      @map("tx_hash")
+  shreddedAt         DateTime?    @map("shredded_at")
+  shredTxHash        String?      @map("shred_tx_hash")
+  createdAt          DateTime     @default(now()) @map("created_at")
+
+  patient        User          @relation("PatientRecords", fields: [patientId], references: [id])
+  creatorDoctor  User          @relation("CreatedRecords", fields: [creatorDoctorId], references: [id])
+  facility       Facility      @relation(fields: [facilityId], references: [id])
+  previousRecord HealthRecord? @relation("RecordVersions", fields: [previousRecordId], references: [id])
+  nextRecord     HealthRecord? @relation("RecordVersions")
+  merkleBatch    MerkleBatch?  @relation(fields: [merkleBatchId], references: [id])
+  wrappedKeys    WrappedKey[]
+
+  @@index([patientId])
+  @@index([creatorDoctorId])
+  @@index([anchorStatus])
+  @@map("health_records")
+}
+
+/// 4. DEK đã bọc RSA-OAEP cho từng người nhận. Xóa ngay khi thu hồi consent hoặc Crypto-Shredding.
+model WrappedKey {
+  id              String    @id @default(uuid()) @db.Uuid
+  recordId        String    @map("record_id")
+  recipientUserId String    @map("recipient_user_id") @db.Uuid
+  consentId       String?   @map("consent_id") @db.Uuid
+  wrappedDek      String    @map("wrapped_dek") @db.Text
+  keyType         KeyType   @map("key_type")
+  expiresAt       DateTime? @map("expires_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  record    HealthRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  recipient User         @relation(fields: [recipientUserId], references: [id])
+  consent   Consent?     @relation(fields: [consentId], references: [id], onDelete: Cascade)
+
+  @@unique([recordId, recipientUserId, keyType])
+  @@index([recipientUserId])
+  @@index([consentId])
+  @@map("wrapped_keys")
+}
+
+/// 5. Mảnh Shamir lưu ký (Share 3 Master Key, E-Share 1/2 Gói sinh tồn) — mã hóa bằng khóa riêng của từng nút.
+model KeyRecoveryShare {
+  id             String    @id @default(uuid()) @db.Uuid
+  patientId      String    @map("patient_id") @db.Uuid
+  shareType      ShareType @map("share_type")
+  shareIndex     Int       @map("share_index")
+  encryptedShare String    @map("encrypted_share") @db.Text
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  patient User @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@unique([patientId, shareType])
+  @@map("key_recovery_shares")
+}
+
+/// 6. Consent chia sẻ theo danh mục + thời hạn (bản sao off-chain của `consents[patientDidHash][doctor]`).
+model Consent {
+  id              String        @id @default(uuid()) @db.Uuid
+  patientId       String        @map("patient_id") @db.Uuid
+  doctorId        String        @map("doctor_id") @db.Uuid
+  categoryBitmask Int           @map("category_bitmask")
+  expiresAt       DateTime      @map("expires_at")
+  revoked         Boolean       @default(false)
+  revokedAt       DateTime?     @map("revoked_at")
+  onChainStatus   ChainTxStatus @default(PENDING) @map("on_chain_status")
+  grantTxHash     String?       @map("grant_tx_hash")
+  revokeTxHash    String?       @map("revoke_tx_hash")
+  createdAt       DateTime      @default(now()) @map("created_at")
+
+  patient     User         @relation("PatientConsents", fields: [patientId], references: [id])
+  doctor      User         @relation("DoctorConsents", fields: [doctorId], references: [id])
+  wrappedKeys WrappedKey[]
+
+  @@index([patientId])
+  @@index([doctorId])
+  @@map("consents")
+}
+
+/// 7. Yêu cầu cấp cứu Break-Glass. Hàng đợi Hậu kiểm = APPROVED & audited = false.
+model EmergencyRequest {
+  /// requestId bytes32 hex (do client sinh, trùng với tham số on-chain).
+  id                String          @id
+  patientId         String          @map("patient_id") @db.Uuid
+  facilityId        String          @map("facility_id") @db.Uuid
+  requesterDoctorId String          @map("requester_doctor_id") @db.Uuid
+  approverDoctorId  String?         @map("approver_doctor_id") @db.Uuid
+  /// Lý do dạng rõ CHỈ lưu off-chain; on-chain chỉ có `reasonHash = keccak256(reason)`.
+  reason            String          @db.Text
+  reasonHash        String          @map("reason_hash")
+  status            EmergencyStatus @default(PENDING)
+  approvedAt        DateTime?       @map("approved_at")
+  expiresAt         DateTime?       @map("expires_at")
+  audited           Boolean         @default(false)
+  auditNote         String?         @map("audit_note") @db.Text
+  auditedAt         DateTime?       @map("audited_at")
+  auditTxHash       String?         @map("audit_tx_hash")
+  txHash            String?         @map("tx_hash")
+  approveTxHash     String?         @map("approve_tx_hash")
+  createdAt         DateTime        @default(now()) @map("created_at")
+
+  patient   User     @relation("EmergencyPatient", fields: [patientId], references: [id])
+  facility  Facility @relation(fields: [facilityId], references: [id])
+  requester User     @relation("EmergencyRequester", fields: [requesterDoctorId], references: [id])
+  approver  User?    @relation("EmergencyApprover", fields: [approverDoctorId], references: [id])
+
+  @@index([patientId])
+  @@index([facilityId, status])
+  @@map("emergency_requests")
+}
+
+/// 8. Transactional Outbox — mọi giao dịch Relayer được ghi ở đây trong cùng transaction DB với nghiệp vụ.
+model OutboxJob {
+  id          BigInt        @id @default(autoincrement())
+  jobType     OutboxJobType @map("job_type")
+  payload     Json
+  status      OutboxStatus  @default(PENDING)
+  retryCount  Int           @default(0) @map("retry_count")
+  nextRetryAt DateTime      @default(now()) @map("next_retry_at")
+  lastError   String?       @map("last_error") @db.Text
+  /// Ví bệnh nhân ký EIP-712 (GRANT/REVOKE/SHRED) — dùng tính nonce kỳ vọng cho chữ ký kế tiếp.
+  signer      String?
+  lockedAt    DateTime?     @map("locked_at")
+  txHash      String?       @map("tx_hash")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  @@index([status, jobType, nextRetryAt])
+  @@index([signer, status])
+  @@map("outbox_jobs")
+}
+
+/// 9. Lô Merkle đã/đang neo on-chain.
+model MerkleBatch {
+  /// batchId on-chain (uint256) — sinh theo thời gian để không trùng khi reset DB mà chain vẫn giữ trạng thái.
+  id          BigInt      @id
+  merkleRoot  String      @map("merkle_root")
+  recordCount Int         @map("record_count")
+  status      BatchStatus @default(SUBMITTING)
+  txHash      String?     @map("tx_hash")
+  blockNumber Int?        @map("block_number")
+  anchoredAt  DateTime?   @map("anchored_at")
+  createdAt   DateTime    @default(now()) @map("created_at")
+
+  records HealthRecord[]
+
+  @@map("merkle_batches")
+}
+
+/// 10. Nhật ký truy cập đồng bộ từ sự kiện Smart Contract (Event Indexer).
+model AuditLog {
+  id              BigInt     @id @default(autoincrement())
+  recordId        String?    @map("record_id")
+  patientDidHash  String     @map("patient_did_hash")
+  accessorAddress String     @map("accessor_address")
+  accessorName    String?    @map("accessor_name")
+  facilityName    String?    @map("facility_name")
+  accessType      AccessType @map("access_type")
+  txHash          String     @map("tx_hash")
+  logIndex        Int        @map("log_index")
+  blockNumber     Int        @map("block_number")
+  timestamp       DateTime
+
+  @@unique([txHash, logIndex])
+  @@index([patientDidHash, timestamp])
+  @@map("audit_logs")
+}
+
+/// (Kỹ thuật) Con trỏ block đã đồng bộ của Event Indexer.
+model ChainSyncState {
+  id        String   @id
+  chainId   Int      @map("chain_id")
+  contract  String
+  lastBlock Int      @map("last_block")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("chain_sync_state")
+}
