@@ -144,7 +144,6 @@ export default function AdminAuditsPage() {
   return (
     <>
       <PageHeader
-        icon={ClipboardCheck}
         title="Hậu kiểm truy cập khẩn cấp"
         description="Mọi ca Break-Glass đã được 2 bác sĩ mở bắt buộc phải được rà soát và ký xác nhận hậu kiểm."
       />

@@ -208,7 +208,6 @@ function EmergencyPage() {
   return (
     <>
       <PageHeader
-        icon={Siren}
         title="Cấp cứu Break-Glass"
         description="Mở Gói sinh tồn của bệnh nhân bất tỉnh khi có 2 bác sĩ trực cùng xác nhận. Tự hết hạn sau 2 giờ."
       />

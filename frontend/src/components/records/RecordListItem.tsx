@@ -45,45 +45,49 @@ export function RecordListItem({ record, href, showPatient = false }: { record: 
     );
   else title = <Skeleton className="h-5 w-48" />;
 
+  const meta: ReactNode[] = [];
+  if (record.version > 1)
+    meta.push(
+      <span key="v" className="inline-flex items-center gap-1">
+        <GitBranch className="size-3.5" aria-hidden /> Bản đính chính v{record.version}
+      </span>,
+    );
+  if (record.nextRecordId) meta.push(<span key="n">Đã có bản mới hơn</span>);
+  if (record.hasAttachment)
+    meta.push(
+      <span key="a" className="inline-flex items-center gap-1">
+        <Paperclip className="size-3.5" aria-hidden /> Tệp đính kèm
+      </span>,
+    );
+
   return (
     <Link
       href={href}
       className={cn(
-        "group flex items-center gap-3 rounded-xl border bg-card p-4 shadow-sm transition-colors duration-150 hover:border-primary/40 hover:bg-accent/40 sm:gap-4",
+        "group flex items-start gap-3 rounded-xl border bg-card p-4 shadow-sm transition-colors duration-150 hover:border-primary/40 sm:gap-4",
         shredded && "opacity-70",
       )}
     >
-      <span
-        className={cn(
-          "flex size-11 shrink-0 items-center justify-center rounded-xl",
-          category === "EMERGENCY_SUMMARY" ? "bg-destructive-soft text-destructive" : "bg-accent text-primary",
-        )}
-      >
-        <Icon className="size-5" aria-hidden />
-      </span>
-      <div className="min-w-0 flex-1 space-y-1">
-        <div className="break-anywhere font-semibold leading-snug">{title}</div>
-        <p className="text-sm text-muted-foreground">
-          {showPatient ? <span className="font-medium text-foreground">{record.patient.fullName} · </span> : null}
-          {categoryLabel(category)} · {record.facility.name} · {formatDateTime(record.createdAt)}
-        </p>
-        <div className="flex flex-wrap items-center gap-1.5">
+      <Icon
+        className={cn("mt-0.5 size-5 shrink-0", category === "EMERGENCY_SUMMARY" ? "text-destructive" : "text-muted-foreground")}
+        strokeWidth={1.75}
+        aria-hidden
+      />
+      <div className="min-w-0 flex-1 space-y-2">
+        <div className="space-y-0.5">
+          <div className="break-anywhere font-medium leading-snug">{title}</div>
+          <p className="text-sm text-muted-foreground">
+            {showPatient ? <span className="text-foreground">{record.patient.fullName} · </span> : null}
+            {categoryLabel(category)} · {record.facility.name} · <span className="tabular">{formatDateTime(record.createdAt)}</span>
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-muted-foreground">
           <AnchorBadge status={record.anchorStatus} />
-          {record.version > 1 ? (
-            <Badge variant="outline">
-              <GitBranch aria-hidden /> Bản đính chính v{record.version}
-            </Badge>
-          ) : null}
-          {record.nextRecordId ? <Badge variant="secondary">Đã có bản mới hơn</Badge> : null}
-          {record.hasAttachment ? (
-            <Badge variant="outline">
-              <Paperclip aria-hidden /> Tệp đính kèm
-            </Badge>
-          ) : null}
           {access ? <Badge variant={record.accessMode === "EMERGENCY" ? "destructive" : "info"}>{access}</Badge> : null}
+          {meta}
         </div>
       </div>
-      <ChevronRight className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
+      <ChevronRight className="mt-0.5 size-5 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden />
     </Link>
   );
 }

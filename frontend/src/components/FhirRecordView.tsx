@@ -61,7 +61,7 @@ function DiagnosticReportView({ r }: { r: DiagnosticReport }) {
   return (
     <div className="space-y-5">
       <div>
-        <h3 className="text-xl font-bold">{r.code.text}</h3>
+        <h3 className="text-xl font-semibold">{r.code.text}</h3>
         <p className="text-sm text-muted-foreground">
           {r.category.map((c) => c.display).join(", ")} · {STATUS_VI[r.status] ?? r.status} · Phiên bản {r.meta.versionId}
         </p>
@@ -100,11 +100,9 @@ function MedicationView({ m }: { m: MedicationRequest }) {
   return (
     <div className="space-y-4">
       <div className="flex items-start gap-3">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
-          <Pill className="size-5" aria-hidden />
-        </span>
+        <Pill className="mt-1 size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
         <div>
-          <h3 className="text-xl font-bold">{m.medication}</h3>
+          <h3 className="text-xl font-semibold">{m.medication}</h3>
           {m.status ? <p className="text-sm text-muted-foreground">{STATUS_VI[m.status] ?? m.status}</p> : null}
         </div>
       </div>
@@ -124,12 +122,12 @@ export function EmergencySummaryView({ s, emphasize = false }: { s: EmergencySum
   return (
     <div className="space-y-5">
       <div className={cn("flex items-center gap-4 rounded-xl p-4", emphasize ? "bg-destructive-soft" : "bg-accent")}>
-        <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-white text-destructive shadow-sm">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-card text-destructive">
           <Droplet className="size-7" aria-hidden />
         </span>
         <div>
           <p className="text-sm text-muted-foreground">Nhóm máu</p>
-          <p className="text-3xl font-bold text-destructive">{s.bloodType}</p>
+          <p className="text-3xl font-semibold text-destructive">{s.bloodType}</p>
         </div>
       </div>
       <section>

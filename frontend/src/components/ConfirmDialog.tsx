@@ -90,7 +90,7 @@ export function ConfirmDialog({
         {typedConfirmation ? (
           <div className="space-y-2">
             <Label htmlFor={inputId}>
-              Gõ <span className="font-bold text-destructive">{typedConfirmation}</span> để xác nhận
+              Gõ <span className="font-semibold text-destructive">{typedConfirmation}</span> để xác nhận
             </Label>
             <Input id={inputId} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
           </div>

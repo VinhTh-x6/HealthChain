@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 
 function NavLinks({ items, pathname, onNavigate }: { items: NavItem[]; pathname: string; onNavigate?: () => void }) {
   return (
-    <nav aria-label="Điều hướng chính" className="flex flex-col gap-1">
+    <nav aria-label="Điều hướng chính" className="flex flex-col gap-0.5">
       {items.map((item) => {
         const active = isActive(pathname, item);
         return (
@@ -34,11 +34,13 @@ function NavLinks({ items, pathname, onNavigate }: { items: NavItem[]; pathname:
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex min-h-11 items-center gap-3 rounded-lg px-3 text-[15px] font-medium transition-colors duration-150",
-              active ? "bg-primary text-primary-foreground shadow-sm" : "text-foreground hover:bg-accent hover:text-accent-foreground",
+              "flex min-h-11 items-center gap-3 rounded-lg px-3 text-[15px] transition-colors duration-150",
+              active
+                ? "bg-accent font-medium text-accent-foreground shadow-[inset_2px_0_0_var(--primary)]"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >
-            <item.icon className="size-5 shrink-0" aria-hidden />
+            <item.icon className={cn("size-[18px] shrink-0", active ? "text-primary" : "text-muted-foreground")} strokeWidth={1.75} aria-hidden />
             {item.label}
           </Link>
         );
@@ -51,7 +53,7 @@ function BottomNav({ items, pathname }: { items: NavItem[]; pathname: string }) 
   return (
     <nav
       aria-label="Điều hướng nhanh"
-      className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 shadow-[0_-2px_10px_rgba(15,23,42,0.06)] backdrop-blur md:hidden"
+      className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t bg-card md:hidden"
     >
       <ul className="grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
         {items.map((item) => {
@@ -66,8 +68,8 @@ function BottomNav({ items, pathname }: { items: NavItem[]; pathname: string }) 
                   active ? "text-primary" : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                <span className={cn("flex h-8 w-12 items-center justify-center rounded-full transition-colors", active && "bg-accent")}>
-                  <item.icon className="size-5" aria-hidden />
+                <span className={cn("flex h-8 w-12 items-center justify-center rounded-lg transition-colors", active && "bg-accent")}>
+                  <item.icon className="size-5" strokeWidth={active ? 2 : 1.75} aria-hidden />
                 </span>
                 <span className="truncate">{item.short ?? item.label}</span>
               </Link>
@@ -90,11 +92,11 @@ function UserMenu() {
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" className="h-11 gap-2 px-2" aria-label="Tài khoản">
-            <span className="flex size-9 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+            <span className="flex size-9 items-center justify-center rounded-full bg-accent text-sm font-medium text-accent-foreground">
               {initials(user.fullName)}
             </span>
             <span className="hidden max-w-44 text-left leading-tight sm:block">
-              <span className="block truncate text-sm font-semibold">{user.fullName}</span>
+              <span className="block truncate text-sm font-medium">{user.fullName}</span>
               <span className="block truncate text-xs text-muted-foreground">{subtitle}</span>
             </span>
             <ChevronDown className="hidden size-4 text-muted-foreground sm:block" aria-hidden />
@@ -165,7 +167,7 @@ export function AppShell({ portal, children }: { portal: Portal; children: React
       </aside>
 
       <div className={cn(sidebarBp === "md" ? "md:pl-64" : "lg:pl-64")}>
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b bg-card/95 px-3 backdrop-blur sm:px-5">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b bg-card px-3 sm:px-6">
           {!isPatient ? (
             <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
               <SheetTrigger asChild>
@@ -198,7 +200,7 @@ export function AppShell({ portal, children }: { portal: Portal; children: React
         <main
           id="main"
           className={cn(
-            "mx-auto w-full px-4 py-6 sm:px-6 lg:py-8",
+            "mx-auto w-full px-4 py-6 sm:px-6 lg:px-8 lg:py-10",
             isPatient ? "max-w-4xl pb-28 md:pb-8" : "max-w-7xl",
           )}
         >

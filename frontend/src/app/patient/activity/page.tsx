@@ -2,7 +2,7 @@
 
 import useSWR from "swr";
 import type { LucideIcon } from "lucide-react";
-import { Ban, Eye, History, KeyRound, ShieldCheck, Siren, Trash2 } from "lucide-react";
+import { Ban, Eye, KeyRound, ShieldCheck, Siren, Trash2 } from "lucide-react";
 import { EmergencyStatusBadge } from "@/components/StatusBadge";
 import { EmptyState, ErrorState, ListSkeleton, PageHeader } from "@/components/states";
 import { TechnicalDetails } from "@/components/TechnicalDetails";
@@ -26,7 +26,7 @@ function EmergencyAlertCard({ alert }: { alert: EmergencyAlert }) {
   return (
     <div role={active ? "alert" : undefined} className={cn("rounded-xl border-2 p-4", active ? "border-destructive/50 bg-destructive-soft" : "border-destructive/20 bg-card")}>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="flex items-center gap-2 font-bold text-destructive">
+        <p className="flex items-center gap-2 font-semibold text-destructive">
           <Siren className="size-5" aria-hidden /> Truy cập khẩn cấp (Break-Glass)
         </p>
         <EmergencyStatusBadge status={alert.status} />
@@ -107,7 +107,7 @@ export default function PatientActivityPage() {
 
   return (
     <>
-      <PageHeader icon={History} title="Ai đã mở hồ sơ của bạn" description="Mọi lần xem hồ sơ đều được ghi lại vĩnh viễn, không ai có thể xóa. Trang tự cập nhật." />
+      <PageHeader title="Ai đã mở hồ sơ của bạn" description="Mọi lần xem hồ sơ đều được ghi lại vĩnh viễn, không ai có thể xóa. Trang tự cập nhật." />
       {isLoading ? (
         <ListSkeleton rows={4} />
       ) : error ? (

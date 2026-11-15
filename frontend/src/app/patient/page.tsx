@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { FolderHeart, Siren } from "lucide-react";
+import { Siren } from "lucide-react";
 import { CATEGORY_KEYS, Category, type CategoryKey } from "@healthchain/shared/constants";
 import { RecordListItem } from "@/components/records/RecordListItem";
 import { EmptyState, ErrorState, ListSkeleton, PageHeader } from "@/components/states";
@@ -45,28 +45,27 @@ export default function PatientHomePage() {
   return (
     <>
       <PageHeader
-        icon={FolderHeart}
-        title={`Xin chào, ${user?.fullName ?? ""}`}
-        description="Lịch sử sức khỏe của bạn tại mọi cơ sở y tế. Chỉ bạn và người bạn cho phép mới đọc được."
+        title="Hồ sơ sức khỏe"
+        description={`${user?.fullName ?? ""} · Kết quả khám, xét nghiệm và đơn thuốc từ mọi cơ sở y tế. Chỉ bạn và người bạn cho phép mới đọc được.`}
       />
 
       {activeEmergencies.length > 0 ? (
         <Link
           href="/patient/activity"
-          className="mb-5 flex items-start gap-3 rounded-xl border-2 border-destructive/40 bg-destructive-soft p-4 text-destructive"
+          className="mb-6 flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive-soft p-4 text-destructive transition-colors duration-150 hover:border-destructive/60"
           role="alert"
         >
-          <Siren className="mt-0.5 size-6 shrink-0" aria-hidden />
+          <Siren className="mt-0.5 size-5 shrink-0" aria-hidden />
           <span>
-            <span className="block font-bold">Hồ sơ cấp cứu của bạn đang được mở</span>
+            <span className="block font-semibold">Hồ sơ cấp cứu của bạn đang được mở</span>
             <span className="block text-[15px] text-foreground">
-              {activeEmergencies[0]!.requesterName} ({activeEmergencies[0]!.facilityName}) — đến {formatDateTime(activeEmergencies[0]!.expiresAt)}. Nhấn để xem chi tiết.
+              {activeEmergencies[0]!.requesterName} ({activeEmergencies[0]!.facilityName}) — đến {formatDateTime(activeEmergencies[0]!.expiresAt)}
             </span>
           </span>
         </Link>
       ) : null}
 
-      <div className="-mx-4 mb-4 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="tablist" aria-label="Lọc theo danh mục">
+      <div className="-mx-4 mb-6 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="tablist" aria-label="Lọc theo danh mục">
         <div className="flex w-max gap-2 pb-1">
           {(["ALL", ...CATEGORY_KEYS] as Filter[]).map((k) => {
             const active = filter === k;
@@ -81,10 +80,16 @@ export default function PatientHomePage() {
                 onClick={() => setFilter(k)}
                 className={cn(
                   "min-h-11 rounded-full border px-4 text-[15px] font-medium whitespace-nowrap transition-colors duration-150",
-                  active ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-accent",
+                  active ? "border-primary bg-primary text-primary-foreground" : "bg-card text-foreground hover:bg-muted",
                 )}
               >
-                {k === "ALL" ? "Tất cả" : `${categoryLabel(k)} (${count})`}
+                {k === "ALL" ? (
+                  "Tất cả"
+                ) : (
+                  <>
+                    {categoryLabel(k)} <span className={cn("tabular", active ? "opacity-80" : "text-muted-foreground")}>{count}</span>
+                  </>
+                )}
               </button>
             );
           })}

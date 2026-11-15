@@ -195,7 +195,7 @@ export default function AmendRecordPage({ params }: { params: Promise<{ id: stri
   return (
     <div className="space-y-4">
       {back}
-      <PageHeader icon={FilePenLine} title="Đính chính hồ sơ" description="Tạo phiên bản mới thay vì sửa đè — toàn bộ lịch sử thay đổi được bảo toàn." />
+      <PageHeader title="Đính chính hồ sơ" description="Tạo phiên bản mới thay vì sửa đè — toàn bộ lịch sử thay đổi được bảo toàn." />
       {body}
     </div>
   );

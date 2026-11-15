@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { FilePlus2, FolderOpen, Search, Siren, UserRound } from "lucide-react";
+import { FilePlus2, FolderOpen, Siren, UserRound } from "lucide-react";
 import { PatientPicker } from "@/components/PatientPicker";
 import { PageHeader } from "@/components/states";
 import { TechnicalDetails } from "@/components/TechnicalDetails";
@@ -17,7 +17,7 @@ export default function DoctorPatientsPage() {
 
   return (
     <>
-      <PageHeader icon={Search} title="Tìm bệnh nhân" description="Tra cứu bằng số CCCD hoặc quét mã QR tiếp đón trên điện thoại bệnh nhân." />
+      <PageHeader title="Tìm bệnh nhân" description="Tra cứu bằng số CCCD hoặc quét mã QR tiếp đón trên điện thoại bệnh nhân." />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader>
@@ -32,9 +32,9 @@ export default function DoctorPatientsPage() {
           <Card aria-live="polite">
             <CardContent className="space-y-5">
               <div className="flex items-center gap-4">
-                <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-accent text-lg font-bold text-primary">{initials(patient.fullName)}</span>
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-base font-medium text-accent-foreground">{initials(patient.fullName)}</span>
                 <div className="min-w-0">
-                  <p className="text-xl font-bold">{patient.fullName}</p>
+                  <p className="text-xl font-semibold">{patient.fullName}</p>
                   {patient.onChainStatus === "CONFIRMED" ? (
                     <Badge variant="success">Đã xác thực danh tính số</Badge>
                   ) : (

@@ -105,9 +105,7 @@ export default function RegisterPage() {
       <AuthShell wide>
         <Card>
           <CardHeader>
-            <span className="mb-1 flex size-12 items-center justify-center rounded-full bg-success-soft text-success">
-              <CheckCircle2 className="size-6" aria-hidden />
-            </span>
+            <CheckCircle2 className="mb-1 size-6 text-success" aria-hidden />
             <CardTitle className="text-2xl">Lưu mã khôi phục tài khoản</CardTitle>
             <CardDescription className="text-pretty text-[15px]">
               Khóa bảo mật đã được chia thành 3 mảnh. Bất kỳ 2 mảnh nào cũng mở lại được tài khoản khi bạn mất điện thoại.

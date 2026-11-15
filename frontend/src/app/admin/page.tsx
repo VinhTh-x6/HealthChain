@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import useSWR from "swr";
-import { ArrowRight, Building2, ClipboardCheck, LayoutDashboard, Siren, Stethoscope, UserX } from "lucide-react";
+import { ArrowRight, ClipboardCheck, Siren } from "lucide-react";
 import { EmptyState, ErrorState, ListSkeleton, PageHeader, StatCard } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,25 +22,24 @@ export default function AdminHomePage() {
   const revokedDoctors = doctors.data?.items.filter((d) => !d.isActive).length;
   const activeFacilities = facilities.data?.items.filter((f) => f.isActive).length;
   const pendingCount = pending.data?.items.length;
-  const num = (v: number | undefined) => (v === undefined ? <Skeleton className="h-8 w-12" /> : v);
+  const num = (v: number | undefined) => (v === undefined ? <Skeleton className="h-7 w-12" /> : v);
 
   return (
     <>
       <PageHeader
-        icon={LayoutDashboard}
         title={isAdmin ? "Tổng quan Sở Y tế" : `Tổng quan ${user.facility?.name ?? "cơ sở"}`}
         description={isAdmin ? "Quản lý cơ sở y tế, chứng chỉ hành nghề và hậu kiểm truy cập khẩn cấp toàn mạng lưới." : "Quản lý bác sĩ và hậu kiểm truy cập khẩn cấp của cơ sở."}
       />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {isAdmin ? <StatCard label="Cơ sở đang hoạt động" value={num(activeFacilities)} icon={Building2} /> : null}
-        <StatCard label="Bác sĩ đang hành nghề" value={num(activeDoctors)} icon={Stethoscope} tone="info" />
-        <StatCard label="Chứng chỉ đã thu hồi" value={num(revokedDoctors)} icon={UserX} tone="destructive" />
-        <StatCard label="Ca cấp cứu chờ hậu kiểm" value={num(pendingCount)} icon={ClipboardCheck} tone="warning" />
+        {isAdmin ? <StatCard label="Cơ sở đang hoạt động" value={num(activeFacilities)} /> : null}
+        <StatCard label="Bác sĩ đang hành nghề" value={num(activeDoctors)} />
+        <StatCard label="Chứng chỉ đã thu hồi" value={num(revokedDoctors)} tone={revokedDoctors ? "destructive" : "default"} />
+        <StatCard label="Ca cấp cứu chờ hậu kiểm" value={num(pendingCount)} tone={pendingCount ? "warning" : "default"} />
       </div>
 
       <Card className="mt-6">
         <CardHeader className="flex flex-row items-center justify-between gap-2">
-          <CardTitle className="flex items-center gap-2 text-lg">
+          <CardTitle className="flex items-center gap-2 text-lg font-medium">
             <Siren className="size-5 text-destructive" aria-hidden /> Ca Break-Glass chờ hậu kiểm
           </CardTitle>
           <Button asChild variant="ghost" size="sm">

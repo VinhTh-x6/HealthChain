@@ -37,9 +37,7 @@ export default function VerifyScanPage() {
     <AuthShell>
       <Card>
         <CardHeader>
-          <span className="mb-1 flex size-12 items-center justify-center rounded-xl bg-accent text-primary">
-            <QrCode className="size-6" aria-hidden />
-          </span>
+          <QrCode className="mb-1 size-6 text-primary" aria-hidden />
           <CardTitle className="text-2xl">Kiểm chứng hồ sơ</CardTitle>
           <CardDescription>Quét mã QR in trên hồ sơ để biết hồ sơ có phải bản gốc, chưa bị chỉnh sửa hay không.</CardDescription>
         </CardHeader>

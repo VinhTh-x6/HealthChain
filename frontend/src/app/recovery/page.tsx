@@ -163,9 +163,7 @@ function RecoveryContent() {
   return (
     <Card>
       <CardHeader>
-        <span className="mb-1 flex size-12 items-center justify-center rounded-xl bg-accent text-primary">
-          <KeyRound className="size-6" aria-hidden />
-        </span>
+        <KeyRound className="mb-1 size-6 text-primary" aria-hidden />
         <CardTitle className="text-2xl">Khôi phục tài khoản</CardTitle>
         <CardDescription>Dùng khi đổi điện thoại, mất máy hoặc đăng nhập trên trình duyệt mới.</CardDescription>
       </CardHeader>

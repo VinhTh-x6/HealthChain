@@ -165,7 +165,7 @@ function NewRecord() {
 
   return (
     <>
-      <PageHeader icon={FilePlus2} title="Tạo hồ sơ mới" description="Biểu mẫu chuẩn HL7 FHIR R4 với mã ICD-10 & LOINC. Nội dung được mã hóa trước khi rời máy bạn." />
+      <PageHeader title="Tạo hồ sơ mới" description="Biểu mẫu chuẩn HL7 FHIR R4 với mã ICD-10 & LOINC. Nội dung được mã hóa trước khi rời máy bạn." />
       {patient ? (
         <NewRecordForm
           patient={patient}

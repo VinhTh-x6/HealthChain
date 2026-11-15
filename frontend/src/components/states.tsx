@@ -11,25 +11,16 @@ export function PageHeader({
   title,
   description,
   actions,
-  icon: Icon,
 }: {
   title: string;
   description?: ReactNode;
   actions?: ReactNode;
-  icon?: LucideIcon;
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-      <div className="flex min-w-0 items-start gap-3">
-        {Icon ? (
-          <span className="mt-0.5 hidden size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary sm:flex">
-            <Icon className="size-5" aria-hidden />
-          </span>
-        ) : null}
-        <div className="min-w-0">
-          <h1 className="text-balance text-2xl font-bold tracking-tight text-foreground">{title}</h1>
-          {description ? <p className="mt-1 text-pretty text-muted-foreground">{description}</p> : null}
-        </div>
+    <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="min-w-0">
+        <h1 className="text-balance text-2xl font-semibold text-foreground sm:text-[28px] sm:leading-tight">{title}</h1>
+        {description ? <p className="mt-1 max-w-2xl text-pretty text-muted-foreground">{description}</p> : null}
       </div>
       {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
     </div>
@@ -51,10 +42,8 @@ export function EmptyState({
 }) {
   return (
     <div className={cn("flex flex-col items-center justify-center rounded-xl border border-dashed bg-card px-6 py-12 text-center", className)}>
-      <span className="mb-4 flex size-14 items-center justify-center rounded-full bg-accent text-primary">
-        <Icon className="size-7" aria-hidden />
-      </span>
-      <h3 className="text-lg font-semibold">{title}</h3>
+      <Icon className="mb-4 size-8 text-muted-foreground" strokeWidth={1.5} aria-hidden />
+      <h3 className="text-lg font-medium">{title}</h3>
       {description ? <p className="mt-1 max-w-md text-pretty text-muted-foreground">{description}</p> : null}
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
@@ -73,11 +62,9 @@ export function ErrorState({
   className?: string;
 }) {
   return (
-    <div role="alert" className={cn("flex flex-col items-center rounded-xl border border-destructive/30 bg-destructive-soft/40 px-6 py-10 text-center", className)}>
-      <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-destructive-soft text-destructive">
-        <AlertTriangle className="size-6" aria-hidden />
-      </span>
-      <h3 className="font-semibold">{title}</h3>
+    <div role="alert" className={cn("flex flex-col items-center rounded-xl border border-destructive/30 bg-card px-6 py-10 text-center", className)}>
+      <AlertTriangle className="mb-3 size-6 text-destructive" aria-hidden />
+      <h3 className="font-medium">{title}</h3>
       <p className="mt-1 max-w-md text-pretty text-muted-foreground">{errorMessage(error)}</p>
       {onRetry ? (
         <Button variant="outline" className="mt-4" onClick={onRetry}>
@@ -94,12 +81,12 @@ export function ListSkeleton({ rows = 3, className }: { rows?: number; className
       {Array.from({ length: rows }, (_, i) => (
         <Card key={i} className="py-4">
           <CardContent className="flex items-center gap-4">
-            <Skeleton className="size-11 shrink-0 rounded-xl" />
+            <Skeleton className="size-5 shrink-0 rounded-md" />
             <div className="flex-1 space-y-2">
               <Skeleton className="h-4 w-1/2" />
               <Skeleton className="h-3 w-1/3" />
             </div>
-            <Skeleton className="hidden h-6 w-24 rounded-full sm:block" />
+            <Skeleton className="hidden h-6 w-24 rounded-md sm:block" />
           </CardContent>
         </Card>
       ))}
@@ -133,23 +120,13 @@ export function InlineSpinner({ label }: { label?: string }) {
   );
 }
 
-export function StatCard({ label, value, icon: Icon, tone = "primary" }: { label: string; value: ReactNode; icon: LucideIcon; tone?: "primary" | "warning" | "destructive" | "info" }) {
-  const toneClass = {
-    primary: "bg-accent text-primary",
-    warning: "bg-warning-soft text-warning",
-    destructive: "bg-destructive-soft text-destructive",
-    info: "bg-info-soft text-info",
-  }[tone];
+export function StatCard({ label, value, tone = "default" }: { label: string; value: ReactNode; tone?: "default" | "warning" | "destructive" }) {
+  const toneClass = { default: "text-foreground", warning: "text-warning", destructive: "text-destructive" }[tone];
   return (
-    <Card className="py-4">
-      <CardContent className="flex items-center gap-4">
-        <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl", toneClass)}>
-          <Icon className="size-5" aria-hidden />
-        </span>
-        <div className="min-w-0">
-          <p className="text-sm text-muted-foreground">{label}</p>
-          <div className="tabular text-2xl font-bold">{value}</div>
-        </div>
+    <Card className="gap-2 py-5">
+      <CardContent className="space-y-2">
+        <p className="text-sm text-muted-foreground">{label}</p>
+        <div className={cn("tabular text-[28px] leading-none font-semibold", toneClass)}>{value}</div>
       </CardContent>
     </Card>
   );

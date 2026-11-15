@@ -201,7 +201,6 @@ export default function AdminFacilitiesPage() {
   return (
     <>
       <PageHeader
-        icon={Building2}
         title="Cơ sở y tế"
         description="Danh sách cơ sở tham gia mạng lưới liên thông hồ sơ sức khỏe."
         actions={isAdmin ? <CreateFacility onCreated={() => void mutate()} /> : null}

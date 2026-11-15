@@ -123,7 +123,7 @@ function GrantForm({ onDone }: { onDone: () => void }) {
     <div className="space-y-6">
       <section className="space-y-3">
         <h3 className="flex items-center gap-2 font-semibold">
-          <span className="flex size-7 items-center justify-center rounded-full bg-primary text-sm text-primary-foreground">1</span> Chọn bác sĩ
+          <span className="flex size-7 items-center justify-center rounded-full border border-primary/30 text-sm font-medium text-primary tabular">1</span> Chọn bác sĩ
         </h3>
         <div className="relative">
           <Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground" aria-hidden />
@@ -148,7 +148,7 @@ function GrantForm({ onDone }: { onDone: () => void }) {
                 )}
               >
                 <RadioGroupItem id={`doc-${d.id}`} value={d.id} />
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-bold text-primary-hover">{initials(d.fullName)}</span>
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-medium text-accent-foreground">{initials(d.fullName)}</span>
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{d.fullName}</span>
                   <span className="block truncate text-sm text-muted-foreground">{d.facility?.name ?? "—"}</span>
@@ -162,14 +162,14 @@ function GrantForm({ onDone }: { onDone: () => void }) {
 
       <section className="space-y-3">
         <h3 className="flex items-center gap-2 font-semibold">
-          <span className="flex size-7 items-center justify-center rounded-full bg-primary text-sm text-primary-foreground">2</span> Chọn loại hồ sơ được xem
+          <span className="flex size-7 items-center justify-center rounded-full border border-primary/30 text-sm font-medium text-primary tabular">2</span> Chọn loại hồ sơ được xem
         </h3>
         <CategoryPicker value={mask} onChange={setMask} counts={counts} />
       </section>
 
       <section className="space-y-3">
         <h3 className="flex items-center gap-2 font-semibold">
-          <span className="flex size-7 items-center justify-center rounded-full bg-primary text-sm text-primary-foreground">3</span> Thời hạn chia sẻ
+          <span className="flex size-7 items-center justify-center rounded-full border border-primary/30 text-sm font-medium text-primary tabular">3</span> Thời hạn chia sẻ
         </h3>
         <RadioGroup value={duration} onValueChange={(v) => setDuration(v as DurationId)} className="flex flex-wrap gap-2">
           {DURATIONS.map((d) => (
@@ -249,9 +249,7 @@ function ConsentCard({ consent, onChanged }: { consent: ConsentDto; onChanged: (
       <CardContent className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary-hover">
-              <Stethoscope className="size-5" aria-hidden />
-            </span>
+            <Stethoscope className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
             <div className="min-w-0">
               <p className="truncate font-semibold">{consent.doctor.fullName}</p>
               <p className="truncate text-sm text-muted-foreground">{consent.doctor.facility?.name ?? "—"}</p>

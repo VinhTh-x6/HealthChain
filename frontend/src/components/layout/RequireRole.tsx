@@ -18,8 +18,8 @@ function FullPageLoading() {
   return (
     <div className="flex min-h-dvh items-center justify-center" aria-busy="true">
       <div className="flex flex-col items-center gap-4">
-        <span className="flex size-14 animate-pulse items-center justify-center rounded-2xl bg-primary text-primary-foreground">
-          <ShieldPlus className="size-7" aria-hidden />
+        <span className="flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+          <ShieldPlus className="size-6" aria-hidden />
         </span>
         <Skeleton className="h-3 w-40" />
         <span className="sr-only">Đang tải</span>
@@ -54,9 +54,7 @@ function UnlockScreen() {
     <div className="flex min-h-dvh items-center justify-center px-4 py-10">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <span className="mb-2 flex size-12 items-center justify-center rounded-xl bg-accent text-primary">
-            <LockKeyhole className="size-6" aria-hidden />
-          </span>
+          <LockKeyhole className="mb-2 size-6 text-primary" aria-hidden />
           <CardTitle className="text-xl">Mở khóa bảo mật</CardTitle>
           <CardDescription>
             Xin chào {user.fullName}. Hồ sơ sức khỏe được mã hóa trên thiết bị — cần mở khóa để xem.

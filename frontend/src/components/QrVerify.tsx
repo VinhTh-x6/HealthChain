@@ -37,7 +37,7 @@ export function QrVerify({ verification, override, recordHref }: { verification:
             {bad ? <ShieldAlert className="size-8" aria-hidden /> : <ShieldCheck className="size-8" aria-hidden />}
           </span>
           <div className="min-w-0 flex-1 space-y-1">
-            <h2 className="text-xl font-bold">{head.title}</h2>
+            <h2 className="text-xl font-semibold">{head.title}</h2>
             <p className="text-pretty text-muted-foreground">{head.text}</p>
           </div>
           <IntegrityBadge status={status} large />

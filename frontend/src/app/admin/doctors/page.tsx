@@ -252,7 +252,6 @@ export default function AdminDoctorsPage() {
   return (
     <>
       <PageHeader
-        icon={Stethoscope}
         title="Bác sĩ & chứng chỉ hành nghề"
         description={user.role === "ADMIN" ? "Toàn bộ bác sĩ trong mạng lưới." : `Bác sĩ thuộc ${user.facility?.name ?? "cơ sở của bạn"}.`}
         actions={<CreateDoctor onCreated={() => void mutate()} />}

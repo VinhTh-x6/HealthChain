@@ -39,8 +39,8 @@ function Countdown({ expiresAt, onExpire }: { expiresAt: string; onExpire: () =>
   const left = target - now;
   return (
     <div className={cn("rounded-xl px-4 py-2 text-center text-white", left < 10 * 60_000 ? "bg-destructive" : "bg-destructive/90")} role="timer" aria-live="off">
-      <p className="text-xs font-medium tracking-wide uppercase opacity-90">Quyền cấp cứu còn</p>
-      <p className="tabular text-2xl font-bold">{formatCountdown(left)}</p>
+      <p className="text-sm opacity-90">Quyền cấp cứu còn</p>
+      <p className="tabular text-2xl font-semibold">{formatCountdown(left)}</p>
     </div>
   );
 }

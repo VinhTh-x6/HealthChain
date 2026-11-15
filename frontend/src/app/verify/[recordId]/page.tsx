@@ -19,7 +19,7 @@ export default function VerifyRecordPage({ params }: { params: Promise<{ recordI
   return (
     <AuthShell wide>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold">Kết quả kiểm chứng</h1>
+        <h1 className="text-2xl font-semibold">Kết quả kiểm chứng</h1>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => mutate()} disabled={isValidating}>
             <RefreshCw className={isValidating ? "animate-spin" : undefined} aria-hidden /> Kiểm tra lại

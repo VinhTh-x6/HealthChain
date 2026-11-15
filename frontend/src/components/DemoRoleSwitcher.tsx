@@ -83,7 +83,7 @@ export function DemoRoleSwitcher({ className }: { className?: string }) {
     <div className={cn("no-print fixed right-3 bottom-20 z-50 md:right-5 md:bottom-5", className)}>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button className="h-11 rounded-full border-2 border-warning/40 bg-warning-soft px-4 text-warning shadow-lg hover:bg-warning-soft/80" aria-label="Chuyển vai trò demo">
+          <Button variant="outline" className="h-11 rounded-full border-warning/40 px-4 text-warning shadow-sm hover:bg-warning-soft hover:text-warning" aria-label="Chuyển vai trò demo">
             {busy ? <Loader2 className="animate-spin" aria-hidden /> : <FlaskConical aria-hidden />}
             <span className="hidden sm:inline">Demo: chuyển vai trò</span>
             <span className="sm:hidden">Demo</span>

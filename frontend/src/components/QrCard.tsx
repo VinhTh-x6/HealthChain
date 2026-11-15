@@ -61,8 +61,8 @@ export function QrCard({
 
   return (
     <div className={cn("flex flex-col items-center gap-3 rounded-xl border bg-card p-4 text-center shadow-sm", className)}>
-      {title ? <p className="font-semibold">{title}</p> : null}
-      <div ref={wrapRef} className={cn("rounded-xl border-4 bg-white p-3", tone === "destructive" ? "border-destructive/30" : "border-primary/20")}>
+      {title ? <p className="font-medium">{title}</p> : null}
+      <div ref={wrapRef} className={cn("rounded-lg border bg-white p-3", tone === "destructive" ? "border-destructive/40" : "border-border")}>
         <QRCodeCanvas value={value} size={size} level="M" marginSize={1} className="h-auto max-w-full" title={title ?? "Mã QR"} />
       </div>
       {subtitle ? <p className="max-w-xs text-pretty text-sm text-muted-foreground">{subtitle}</p> : null}

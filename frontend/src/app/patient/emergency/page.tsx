@@ -87,7 +87,6 @@ export default function PatientEmergencyPage() {
   return (
     <>
       <PageHeader
-        icon={HeartPulse}
         title="Gói sinh tồn"
         description="Thông tin tối thiểu giúp bác sĩ cấp cứu bạn: nhóm máu, dị ứng, bệnh nền, thuốc đang dùng và người liên hệ."
       />

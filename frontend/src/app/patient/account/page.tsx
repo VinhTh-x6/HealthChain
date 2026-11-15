@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, CircleDashed, KeyRound, MonitorX, ShieldCheck, UserRound } from "lucide-react";
+import { CheckCircle2, CircleDashed, KeyRound, MonitorX, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { QrCard } from "@/components/QrCard";
@@ -124,7 +124,7 @@ export default function PatientAccountPage() {
 
   return (
     <>
-      <PageHeader icon={UserRound} title="Tài khoản & bảo mật" description="Mã QR cá nhân, tình trạng khóa khôi phục và thiết bị đang dùng." />
+      <PageHeader title="Tài khoản & bảo mật" description="Mã QR cá nhân, tình trạng khóa khôi phục và thiết bị đang dùng." />
       <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
         <Card>
           <CardHeader>

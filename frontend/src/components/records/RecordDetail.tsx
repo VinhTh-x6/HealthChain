@@ -162,7 +162,7 @@ export function RecordDetail({
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 space-y-2">
-          <h1 className="break-anywhere text-balance text-2xl font-bold">{title}</h1>
+          <h1 className="break-anywhere text-balance text-2xl font-semibold sm:text-[28px] sm:leading-tight">{title}</h1>
           <p className="text-muted-foreground">
             {record.facility.name} · {record.creatorDoctor.fullName} · {formatDateTime(record.createdAt)}
           </p>

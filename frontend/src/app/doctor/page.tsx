@@ -4,7 +4,7 @@ import { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
-import { FilePlus2, FolderHeart, Lock, Search, X } from "lucide-react";
+import { FilePlus2, Lock, Search, X } from "lucide-react";
 import { RecordListItem } from "@/components/records/RecordListItem";
 import { EmptyState, ErrorState, ListSkeleton, PageHeader } from "@/components/states";
 import { Button } from "@/components/ui/button";
@@ -40,7 +40,6 @@ function DoctorRecords() {
   return (
     <>
       <PageHeader
-        icon={FolderHeart}
         title="Hồ sơ được chia sẻ"
         description="Hồ sơ bạn tạo và hồ sơ bệnh nhân đã cấp quyền. Nội dung chỉ được giải mã trên máy của bạn."
         actions={
