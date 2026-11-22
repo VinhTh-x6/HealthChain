@@ -7,8 +7,8 @@ import { computePatientDidHash } from "@healthchain/shared/crypto";
  * Seed dữ liệu demo on-chain (idempotent — chạy lại không lỗi, bỏ qua mục đã đăng ký):
  *   - Sở Y tế (Admin)                         → tài khoản Hardhat #0 (DEFAULT_ADMIN_ROLE)
  *   - Backend Relayer                         → tài khoản Hardhat #1 (RELAYER_ROLE)
- *   - Bệnh viện A (QTV #2)  + BS A  (#4)
- *   - Bệnh viện B (QTV #3)  + BS B1 (#5), BS B2 (#6)   (2 bác sĩ cùng viện → demo Break-Glass)
+ *   - Bệnh viện A (QTV #2)  + BS A  (#4, trực lãnh đạo)
+ *   - Bệnh viện B (QTV #3)  + BS B1 (#5), BS B2 (#6, trực lãnh đạo)   (B1 yêu cầu cấp cứu → B2 duyệt)
  *   - Bệnh nhân Nguyễn Văn Nam: chỉ `patientDidHash` + ví ký được đưa lên chuỗi.
  *
  * ZERO PHI ON-CHAIN: tên người/cơ sở chỉ nằm trong tệp `deployments/<network>.seed.json` (off-chain, dữ liệu giả lập).
@@ -27,12 +27,20 @@ const DEMO_PATIENT = {
 };
 
 const DEMO_FACILITIES = [
-  { key: "A", code: "BV-A", name: "Bệnh viện A", adminIndex: 2, doctors: [{ key: "doctorA", name: "BS. Bệnh viện A", index: 4 }] },
+  {
+    key: "A",
+    code: "BV-A",
+    name: "Bệnh viện A",
+    adminIndex: 2,
+    dutyLeaderIndex: 4,
+    doctors: [{ key: "doctorA", name: "BS. Bệnh viện A", index: 4 }],
+  },
   {
     key: "B",
     code: "BV-B",
     name: "Bệnh viện B",
     adminIndex: 3,
+    dutyLeaderIndex: 6,
     doctors: [
       { key: "doctorB1", name: "BS. Bệnh viện B1", index: 5 },
       { key: "doctorB2", name: "BS. Bệnh viện B2", index: 6 },
@@ -90,11 +98,18 @@ async function main() {
       log(current.registeredAt === 0n, `${doctor.name} — ${wallet.address}`);
       doctorsOut[doctor.key] = { name: doctor.name, wallet: wallet.address, hardhatAccountIndex: doctor.index };
     }
+    const dutyLeader = signerAt(facility.dutyLeaderIndex);
+    const currentLeader = await registry.dutyLeader(facilityCode);
+    if (currentLeader !== dutyLeader.address) {
+      await (await registry.connect(facilityAdmin).setDutyLeader(facilityCode, dutyLeader.address)).wait();
+    }
+    log(currentLeader !== dutyLeader.address, `Trực lãnh đạo ${facility.code} — ${dutyLeader.address}`);
     facilitiesOut[facility.key] = {
       name: facility.name,
       code: facility.code,
       facilityCode,
       admin: { wallet: facilityAdmin.address, hardhatAccountIndex: facility.adminIndex },
+      dutyLeader: { wallet: dutyLeader.address, hardhatAccountIndex: facility.dutyLeaderIndex },
       doctors: doctorsOut,
     };
   }

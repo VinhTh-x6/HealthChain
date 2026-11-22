@@ -106,6 +106,17 @@
           "type": "address"
         }
       ],
+      "name": "DoctorLicenseRevoked",
+      "type": "error"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "doctor",
+          "type": "address"
+        }
+      ],
       "name": "DoctorNotActive",
       "type": "error"
     },
@@ -144,17 +155,6 @@
           "type": "bytes32"
         }
       ],
-      "name": "EmergencyAlreadyApproved",
-      "type": "error"
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "bytes32",
-          "name": "requestId",
-          "type": "bytes32"
-        }
-      ],
       "name": "EmergencyAlreadyAudited",
       "type": "error"
     },
@@ -166,7 +166,7 @@
           "type": "bytes32"
         }
       ],
-      "name": "EmergencyNotApproved",
+      "name": "EmergencyAlreadyReviewed",
       "type": "error"
     },
     {
@@ -178,17 +178,6 @@
         }
       ],
       "name": "EmergencyRequestExists",
-      "type": "error"
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "bytes32",
-          "name": "requestId",
-          "type": "bytes32"
-        }
-      ],
-      "name": "EmergencyRequestExpired",
       "type": "error"
     },
     {
@@ -313,6 +302,17 @@
     {
       "inputs": [],
       "name": "InvalidSignature",
+      "type": "error"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "caller",
+          "type": "address"
+        }
+      ],
+      "name": "NotDutyLeader",
       "type": "error"
     },
     {
@@ -441,7 +441,7 @@
     },
     {
       "inputs": [],
-      "name": "SelfApprovalNotAllowed",
+      "name": "SelfReviewNotAllowed",
       "type": "error"
     },
     {
@@ -626,6 +626,31 @@
         {
           "indexed": true,
           "internalType": "address",
+          "name": "endedBy",
+          "type": "address"
+        }
+      ],
+      "name": "DoctorEmploymentEnded",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "doctor",
+          "type": "address"
+        },
+        {
+          "indexed": true,
+          "internalType": "bytes32",
+          "name": "facilityCode",
+          "type": "bytes32"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
           "name": "registeredBy",
           "type": "address"
         }
@@ -660,45 +685,33 @@
     },
     {
       "anonymous": false,
-      "inputs": [],
-      "name": "EIP712DomainChanged",
-      "type": "event"
-    },
-    {
-      "anonymous": false,
       "inputs": [
         {
           "indexed": true,
           "internalType": "bytes32",
-          "name": "requestId",
-          "type": "bytes32"
-        },
-        {
-          "indexed": true,
-          "internalType": "bytes32",
-          "name": "patientDidHash",
+          "name": "facilityCode",
           "type": "bytes32"
         },
         {
           "indexed": true,
           "internalType": "address",
-          "name": "requester",
+          "name": "doctor",
           "type": "address"
         },
         {
-          "indexed": false,
+          "indexed": true,
           "internalType": "address",
-          "name": "approver",
+          "name": "assignedBy",
           "type": "address"
-        },
-        {
-          "indexed": false,
-          "internalType": "uint64",
-          "name": "expiresAt",
-          "type": "uint64"
         }
       ],
-      "name": "EmergencyAccessGranted",
+      "name": "DutyLeaderAssigned",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [],
+      "name": "EIP712DomainChanged",
       "type": "event"
     },
     {
@@ -733,9 +746,46 @@
           "internalType": "bytes32",
           "name": "reasonHash",
           "type": "bytes32"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint64",
+          "name": "expiresAt",
+          "type": "uint64"
         }
       ],
-      "name": "EmergencyAccessRequested",
+      "name": "EmergencyAccessOpened",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "bytes32",
+          "name": "requestId",
+          "type": "bytes32"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "reviewer",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "bool",
+          "name": "confirmed",
+          "type": "bool"
+        },
+        {
+          "indexed": false,
+          "internalType": "bytes32",
+          "name": "reviewNoteHash",
+          "type": "bytes32"
+        }
+      ],
+      "name": "EmergencyAccessReviewed",
       "type": "event"
     },
     {
@@ -876,31 +926,6 @@
         {
           "indexed": true,
           "internalType": "bytes32",
-          "name": "patientDidHash",
-          "type": "bytes32"
-        },
-        {
-          "indexed": true,
-          "internalType": "address",
-          "name": "oldWallet",
-          "type": "address"
-        },
-        {
-          "indexed": true,
-          "internalType": "address",
-          "name": "newWallet",
-          "type": "address"
-        }
-      ],
-      "name": "PatientWalletRecovered",
-      "type": "event"
-    },
-    {
-      "anonymous": false,
-      "inputs": [
-        {
-          "indexed": true,
-          "internalType": "bytes32",
           "name": "recordId",
           "type": "bytes32"
         },
@@ -962,7 +987,19 @@
         {
           "indexed": true,
           "internalType": "bytes32",
-          "name": "patientDidHash",
+          "name": "facilityCode",
+          "type": "bytes32"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "shreddedBy",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "bytes32",
+          "name": "reasonHash",
           "type": "bytes32"
         }
       ],
@@ -1150,19 +1187,6 @@
     },
     {
       "inputs": [],
-      "name": "EMERGENCY_REQUEST_TTL",
-      "outputs": [
-        {
-          "internalType": "uint64",
-          "name": "",
-          "type": "uint64"
-        }
-      ],
-      "stateMutability": "view",
-      "type": "function"
-    },
-    {
-      "inputs": [],
       "name": "EMERGENCY_SUMMARY_BIT",
       "outputs": [
         {
@@ -1242,19 +1266,6 @@
     {
       "inputs": [],
       "name": "REVOKE_CONSENT_TYPEHASH",
-      "outputs": [
-        {
-          "internalType": "bytes32",
-          "name": "",
-          "type": "bytes32"
-        }
-      ],
-      "stateMutability": "view",
-      "type": "function"
-    },
-    {
-      "inputs": [],
-      "name": "SHRED_RECORD_TYPEHASH",
       "outputs": [
         {
           "internalType": "bytes32",
@@ -1349,19 +1360,6 @@
         }
       ],
       "name": "anchorSingleRecord",
-      "outputs": [],
-      "stateMutability": "nonpayable",
-      "type": "function"
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "bytes32",
-          "name": "requestId",
-          "type": "bytes32"
-        }
-      ],
-      "name": "approveEmergencyAccess",
       "outputs": [],
       "stateMutability": "nonpayable",
       "type": "function"
@@ -1496,6 +1494,25 @@
       "type": "function"
     },
     {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "facilityCode",
+          "type": "bytes32"
+        }
+      ],
+      "name": "dutyLeader",
+      "outputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
       "inputs": [],
       "name": "eip712Domain",
       "outputs": [
@@ -1615,7 +1632,7 @@
             },
             {
               "internalType": "address",
-              "name": "approver",
+              "name": "reviewer",
               "type": "address"
             },
             {
@@ -1630,7 +1647,7 @@
             },
             {
               "internalType": "uint64",
-              "name": "approvedAt",
+              "name": "reviewedAt",
               "type": "uint64"
             },
             {
@@ -1640,7 +1657,12 @@
             },
             {
               "internalType": "bool",
-              "name": "approved",
+              "name": "reviewed",
+              "type": "bool"
+            },
+            {
+              "internalType": "bool",
+              "name": "confirmed",
               "type": "bool"
             },
             {
@@ -1655,6 +1677,19 @@
         }
       ],
       "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "doctorWallet",
+          "type": "address"
+        }
+      ],
+      "name": "endDoctorEmployment",
+      "outputs": [],
+      "stateMutability": "nonpayable",
       "type": "function"
     },
     {
@@ -1895,6 +1930,25 @@
     {
       "inputs": [
         {
+          "internalType": "address",
+          "name": "doctorWallet",
+          "type": "address"
+        }
+      ],
+      "name": "isLicenseRevoked",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "",
+          "type": "bool"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
           "internalType": "bytes32",
           "name": "recordId",
           "type": "bytes32"
@@ -1960,34 +2014,6 @@
     {
       "inputs": [
         {
-          "internalType": "bytes32",
-          "name": "recordId",
-          "type": "bytes32"
-        },
-        {
-          "internalType": "bytes32",
-          "name": "patientDidHash",
-          "type": "bytes32"
-        },
-        {
-          "internalType": "uint256",
-          "name": "deadline",
-          "type": "uint256"
-        },
-        {
-          "internalType": "bytes",
-          "name": "patientSig",
-          "type": "bytes"
-        }
-      ],
-      "name": "markRecordShredded",
-      "outputs": [],
-      "stateMutability": "nonpayable",
-      "type": "function"
-    },
-    {
-      "inputs": [
-        {
           "internalType": "uint256",
           "name": "batchId",
           "type": "uint256"
@@ -2043,6 +2069,29 @@
         }
       ],
       "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "requestId",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "patientDidHash",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "reasonHash",
+          "type": "bytes32"
+        }
+      ],
+      "name": "openEmergencyAccess",
+      "outputs": [],
+      "stateMutability": "nonpayable",
       "type": "function"
     },
     {
@@ -2166,24 +2215,6 @@
       "inputs": [
         {
           "internalType": "bytes32",
-          "name": "patientDidHash",
-          "type": "bytes32"
-        },
-        {
-          "internalType": "address",
-          "name": "newWallet",
-          "type": "address"
-        }
-      ],
-      "name": "recoverPatientWallet",
-      "outputs": [],
-      "stateMutability": "nonpayable",
-      "type": "function"
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "bytes32",
           "name": "facilityCode",
           "type": "bytes32"
         },
@@ -2260,17 +2291,17 @@
           "type": "bytes32"
         },
         {
-          "internalType": "bytes32",
-          "name": "patientDidHash",
-          "type": "bytes32"
+          "internalType": "bool",
+          "name": "confirmed",
+          "type": "bool"
         },
         {
           "internalType": "bytes32",
-          "name": "reasonHash",
+          "name": "reviewNoteHash",
           "type": "bytes32"
         }
       ],
-      "name": "requestEmergencyAccess",
+      "name": "reviewEmergencyAccess",
       "outputs": [],
       "stateMutability": "nonpayable",
       "type": "function"
@@ -2347,12 +2378,53 @@
           "type": "bytes32"
         },
         {
+          "internalType": "address",
+          "name": "doctorWallet",
+          "type": "address"
+        }
+      ],
+      "name": "setDutyLeader",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "facilityCode",
+          "type": "bytes32"
+        },
+        {
           "internalType": "bool",
           "name": "active",
           "type": "bool"
         }
       ],
       "name": "setFacilityStatus",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "recordId",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "facilityCode",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "reasonHash",
+          "type": "bytes32"
+        }
+      ],
+      "name": "shredRecord",
       "outputs": [],
       "stateMutability": "nonpayable",
       "type": "function"

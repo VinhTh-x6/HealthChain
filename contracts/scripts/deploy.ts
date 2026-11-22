@@ -29,6 +29,11 @@ export interface DeploymentInfo {
 }
 
 async function main() {
+  if (!["hardhat", "localhost"].includes(network.name) && !process.env.DEPLOYER_PRIVATE_KEY) {
+    throw new Error(
+      `Thiếu DEPLOYER_PRIVATE_KEY trong .env để triển khai lên "${network.name}" (dùng ví testnet riêng, nạp ETH/POL từ faucet).`,
+    );
+  }
   const signers = await ethers.getSigners();
   const deployer = signers[0];
   if (!deployer) throw new Error("Không có tài khoản triển khai (kiểm tra DEPLOYER_PRIVATE_KEY).");

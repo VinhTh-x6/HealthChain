@@ -13,8 +13,17 @@ import {NoncesUpgradeable} from "@openzeppelin/contracts-upgradeable/utils/Nonce
 /**
  * @title HealthChainRegistry
  * @notice Sổ đăng ký on-chain của HealthChain EHR (SPEC §5): cơ sở y tế, bác sĩ, ràng buộc ví bệnh nhân,
- *         neo hash hồ sơ (đơn lẻ & Merkle Batch), Crypto-Shredding, chia sẻ quyền chi tiết bằng EIP-712 gasless,
- *         cấp cứu Break-Glass 2 bác sĩ có Rate Limit và nhật ký truy cập bất biến.
+ *         neo hash hồ sơ (đơn lẻ & Merkle Batch), Crypto-Shredding theo quyết định của cơ sở lưu trữ, chia sẻ quyền
+ *         chi tiết bằng EIP-712 gasless, cấp cứu Break-Glass (mở ngay, trực lãnh đạo xác nhận sau, Quản lý hậu kiểm) có Rate Limit
+ *         và nhật ký truy cập bất biến.
+ *
+ * @dev    Phân vai theo Luật Khám bệnh, chữa bệnh 15/2023/QH15:
+ *         - Sở Y tế (`DEFAULT_ADMIN_ROLE`): cấp/đình chỉ giấy phép hoạt động cơ sở (Điều 51), thu hồi giấy phép
+ *           hành nghề (Điều 28 — vĩnh viễn trên toàn mạng). KHÔNG đăng ký bác sĩ thay bệnh viện, KHÔNG xác nhận từng ca
+ *           cấp cứu, KHÔNG tiêu hủy hồ sơ của bệnh viện, KHÔNG can thiệp ví ký của bệnh nhân.
+ *         - Quản lý bệnh viện (`FACILITY_ADMIN_ROLE`): tiếp nhận / kết thúc làm việc của bác sĩ tại viện, phân công
+ *           trực lãnh đạo, hậu kiểm ca cấp cứu của viện, tiêu hủy hồ sơ do viện lưu trữ khi có căn cứ pháp lý.
+ *         - Cấp cứu khi người bệnh không tự quyết định được: người trực lãnh đạo của cơ sở quyết định.
  *
  * @dev ZERO PHI ON-CHAIN: hợp đồng chỉ lưu giá trị băm (`patientDidHash`, `dataHash`, `merkleRoot`, `reasonHash`...),
  *      mã cơ sở y tế dạng bytes32, bitmask danh mục, địa chỉ ví và mốc thời gian. Không lưu tên, CCCD, chẩn đoán.
@@ -36,7 +45,7 @@ contract HealthChainRegistry is
     //                           ROLES
     // =============================================================
 
-    /// @notice Quản trị viên Bệnh viện (đăng ký & thu hồi bác sĩ thuộc viện mình).
+    /// @notice Quản lý bệnh viện (tiếp nhận & kết thúc làm việc của bác sĩ thuộc viện mình).
     bytes32 public constant FACILITY_ADMIN_ROLE = keccak256("FACILITY_ADMIN_ROLE");
     /// @notice Bác sĩ đang hành nghề hợp lệ.
     bytes32 public constant DOCTOR_ROLE = keccak256("DOCTOR_ROLE");
@@ -53,9 +62,8 @@ contract HealthChainRegistry is
     uint32 public constant ALL_CATEGORIES_MASK = 63;
     /// @notice Quyền cấp cứu tự hết hạn sau 2 giờ.
     uint64 public constant EMERGENCY_ACCESS_DURATION = 2 hours;
-    /// @notice Yêu cầu cấp cứu phải được bác sĩ thứ 2 duyệt trong vòng 1 giờ, quá hạn phải tạo yêu cầu mới.
-    uint64 public constant EMERGENCY_REQUEST_TTL = 1 hours;
-    /// @notice Tối đa 5 lần tham gia Break-Glass (yêu cầu hoặc duyệt) / bác sĩ / ngày (UTC).
+    /// @notice Tối đa 5 lần mở Break-Glass / bác sĩ / ngày (UTC). Lượt xác nhận của trực lãnh đạo KHÔNG tính
+    ///         hạn mức — nếu không, cả viện chỉ được 5 ca cấp cứu/ngày vì mọi ca đều qua cùng một người xác nhận.
     uint256 public constant MAX_EMERGENCY_PER_DAY = 5;
 
     /// @notice Giá trị `accessMode` trả về từ {hasAccess} (khớp `AccessMode` trong `@healthchain/shared`).
@@ -73,8 +81,6 @@ contract HealthChainRegistry is
     bytes32 public constant REVOKE_CONSENT_TYPEHASH = keccak256(
         "RevokeConsent(bytes32 patientDidHash,address patientSigner,address doctorWallet,uint256 nonce,uint256 deadline)"
     );
-    bytes32 public constant SHRED_RECORD_TYPEHASH =
-        keccak256("ShredRecord(bytes32 recordId,bytes32 patientDidHash,uint256 nonce,uint256 deadline)");
 
     // =============================================================
     //                          STRUCTS
@@ -125,12 +131,13 @@ contract HealthChainRegistry is
         bytes32 patientDidHash;
         bytes32 facilityCode;
         address requester;
-        address approver;
+        address reviewer;
         bytes32 reasonHash;
         uint64 requestedAt;
-        uint64 approvedAt;
+        uint64 reviewedAt;
         uint64 expiresAt;
-        bool approved;
+        bool reviewed;
+        bool confirmed;
         bool audited;
     }
 
@@ -153,6 +160,11 @@ contract HealthChainRegistry is
         mapping(bytes32 requestId => EmergencyRequest) emergencyRequests;
         mapping(bytes32 patientDidHash => mapping(address doctor => uint64 expiresAt)) emergencyExpiresAt;
         mapping(address doctor => mapping(uint256 dayIndex => uint256 count)) emergencyDailyCount;
+        /// @dev Bác sĩ đang được phân công trực lãnh đạo của từng cơ sở (người xác nhận ca cấp cứu).
+        ///      Thêm ở CUỐI struct để giữ nguyên bố cục storage khi nâng cấp UUPS.
+        mapping(bytes32 facilityCode => address doctor) dutyLeaders;
+        /// @dev Sở Y tế đã thu hồi giấy phép hành nghề — vĩnh viễn, không cơ sở nào đăng ký lại được.
+        mapping(address doctor => bool) licenseRevoked;
     }
 
     // keccak256(abi.encode(uint256(keccak256("healthchain.storage.HealthChainRegistry")) - 1)) & ~bytes32(uint256(0xff))
@@ -172,9 +184,10 @@ contract HealthChainRegistry is
     event FacilityRegistered(bytes32 indexed facilityCode, address indexed admin);
     event FacilityStatusChanged(bytes32 indexed facilityCode, bool active);
     event DoctorRegistered(address indexed doctor, bytes32 indexed facilityCode, address indexed registeredBy);
+    event DoctorEmploymentEnded(address indexed doctor, bytes32 indexed facilityCode, address indexed endedBy);
+    /// @notice Sở Y tế thu hồi giấy phép hành nghề (vĩnh viễn). `facilityCode` = cơ sở gần nhất của bác sĩ.
     event DoctorRevoked(address indexed doctor, bytes32 indexed facilityCode, address indexed revokedBy);
     event PatientRegistered(bytes32 indexed patientDidHash, address indexed wallet, address indexed registeredBy);
-    event PatientWalletRecovered(bytes32 indexed patientDidHash, address indexed oldWallet, address indexed newWallet);
     event RecordAnchored(
         bytes32 indexed recordId,
         bytes32 indexed patientDidHash,
@@ -186,7 +199,8 @@ contract HealthChainRegistry is
         uint16 version
     );
     event MerkleBatchAnchored(uint256 indexed batchId, bytes32 merkleRoot, uint32 recordCount, address indexed submitter);
-    event RecordShredded(bytes32 indexed recordId, bytes32 indexed patientDidHash);
+    event DutyLeaderAssigned(bytes32 indexed facilityCode, address indexed doctor, address indexed assignedBy);
+    event RecordShredded(bytes32 indexed recordId, bytes32 indexed facilityCode, address indexed shreddedBy, bytes32 reasonHash);
     event ConsentGranted(
         bytes32 indexed patientDidHash,
         address indexed doctor,
@@ -195,19 +209,16 @@ contract HealthChainRegistry is
         uint256 nonce
     );
     event ConsentRevoked(bytes32 indexed patientDidHash, address indexed doctor, uint256 nonce);
-    event EmergencyAccessRequested(
+    event EmergencyAccessOpened(
         bytes32 indexed requestId,
         bytes32 indexed patientDidHash,
         bytes32 indexed facilityCode,
         address requester,
-        bytes32 reasonHash
-    );
-    event EmergencyAccessGranted(
-        bytes32 indexed requestId,
-        bytes32 indexed patientDidHash,
-        address indexed requester,
-        address approver,
+        bytes32 reasonHash,
         uint64 expiresAt
+    );
+    event EmergencyAccessReviewed(
+        bytes32 indexed requestId, address indexed reviewer, bool confirmed, bytes32 reviewNoteHash
     );
     event EmergencyAudited(bytes32 indexed requestId, address indexed auditor, bytes32 auditNoteHash);
     event AccessLogged(
@@ -231,6 +242,7 @@ contract HealthChainRegistry is
     error DoctorAlreadyRegistered(address doctor);
     error DoctorNotFound(address doctor);
     error DoctorNotActive(address doctor);
+    error DoctorLicenseRevoked(address doctor);
     error PatientAlreadyRegistered(bytes32 patientDidHash);
     error WalletAlreadyBound(address wallet);
     error PatientNotRegistered(bytes32 patientDidHash);
@@ -250,11 +262,10 @@ contract HealthChainRegistry is
     error ConsentNotActive(bytes32 patientDidHash, address doctor);
     error EmergencyRequestExists(bytes32 requestId);
     error EmergencyRequestNotFound(bytes32 requestId);
-    error EmergencyRequestExpired(bytes32 requestId);
-    error EmergencyAlreadyApproved(bytes32 requestId);
-    error EmergencyNotApproved(bytes32 requestId);
+    error EmergencyAlreadyReviewed(bytes32 requestId);
     error EmergencyAlreadyAudited(bytes32 requestId);
-    error SelfApprovalNotAllowed();
+    error SelfReviewNotAllowed();
+    error NotDutyLeader(address caller);
     error FacilityMismatch(bytes32 expected, bytes32 actual);
     error RateLimitExceeded(address doctor, uint256 dayIndex);
     error InvalidAccessType(uint8 accessType);
@@ -327,15 +338,21 @@ contract HealthChainRegistry is
         emit FacilityStatusChanged(facilityCode, active);
     }
 
-    /// @notice Quản trị viên của chính cơ sở (hoặc Sở Y tế) đăng ký bác sĩ. Một ví chỉ đăng ký được 1 lần.
+    /**
+     * @notice Quản lý của chính bệnh viện tiếp nhận bác sĩ vào làm việc tại viện.
+     * @dev Sở Y tế không đăng ký bác sĩ thay bệnh viện (quan hệ lao động là của cơ sở). Bác sĩ đã kết thúc làm việc
+     *      ở cơ sở cũ được cơ sở khác tiếp nhận lại (chuyển công tác); `registeredAt` mới làm mọi consent / quyền cấp
+     *      cứu cấp trong lần làm việc trước mất hiệu lực (xem {hasAccess}). Bác sĩ bị thu hồi giấy phép thì không.
+     */
     function registerDoctor(bytes32 facilityCode, address doctorWallet) external {
         if (doctorWallet == address(0)) revert ZeroValue();
         RegistryStorage storage $ = _getRegistryStorage();
         Facility storage facility = $.facilities[facilityCode];
         if (facility.registeredAt == 0) revert FacilityNotFound(facilityCode);
-        _checkFacilityAuthority(facility);
+        _checkOwnFacilityAdmin(facility);
         if (!facility.active) revert FacilityInactive(facilityCode);
-        if ($.doctors[doctorWallet].registeredAt != 0) revert DoctorAlreadyRegistered(doctorWallet);
+        if ($.licenseRevoked[doctorWallet]) revert DoctorLicenseRevoked(doctorWallet);
+        if ($.doctors[doctorWallet].active) revert DoctorAlreadyRegistered(doctorWallet);
 
         $.doctors[doctorWallet] = Doctor({
             facilityCode: facilityCode,
@@ -348,30 +365,64 @@ contract HealthChainRegistry is
         emit DoctorRegistered(doctorWallet, facilityCode, msg.sender);
     }
 
-    /// @notice Thu hồi chứng chỉ bác sĩ (vĩnh viễn) — vô hiệu tức thì mọi quyền truy cập (consent & cấp cứu).
-    function revokeDoctor(address doctorWallet) external {
+    /**
+     * @notice Quản lý bệnh viện kết thúc làm việc của bác sĩ tại viện (nghỉ việc, chuyển công tác, hết hợp đồng).
+     * @dev Không phải chế tài: giấy phép hành nghề vẫn còn, cơ sở khác có thể tiếp nhận lại qua {registerDoctor}.
+     *      Mất quyền truy cập ngay lập tức; bỏ phân công trực lãnh đạo nếu đang trực.
+     */
+    function endDoctorEmployment(address doctorWallet) external {
         RegistryStorage storage $ = _getRegistryStorage();
         Doctor storage doctor = $.doctors[doctorWallet];
         if (doctor.registeredAt == 0) revert DoctorNotFound(doctorWallet);
-        _checkFacilityAuthority($.facilities[doctor.facilityCode]);
+        _checkOwnFacilityAdmin($.facilities[doctor.facilityCode]);
         if (!doctor.active) revert DoctorNotActive(doctorWallet);
 
-        doctor.active = false;
-        doctor.revokedAt = uint64(block.timestamp);
-        _revokeRole(DOCTOR_ROLE, doctorWallet);
+        _deactivateDoctor($, doctor, doctorWallet);
+        emit DoctorEmploymentEnded(doctorWallet, doctor.facilityCode, msg.sender);
+    }
+
+    /**
+     * @notice Sở Y tế thu hồi giấy phép hành nghề (Luật KCB 2023 Điều 28) — vĩnh viễn trên toàn mạng.
+     * @dev Vô hiệu tức thì mọi quyền truy cập (consent & cấp cứu); không cơ sở nào đăng ký lại được ví này.
+     *      Áp dụng cả với bác sĩ đang không làm việc ở đâu (đã kết thúc làm việc).
+     */
+    function revokeDoctor(address doctorWallet) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        RegistryStorage storage $ = _getRegistryStorage();
+        Doctor storage doctor = $.doctors[doctorWallet];
+        if (doctor.registeredAt == 0) revert DoctorNotFound(doctorWallet);
+        if ($.licenseRevoked[doctorWallet]) revert DoctorLicenseRevoked(doctorWallet);
+
+        $.licenseRevoked[doctorWallet] = true;
+        if (doctor.active) _deactivateDoctor($, doctor, doctorWallet);
         emit DoctorRevoked(doctorWallet, doctor.facilityCode, msg.sender);
     }
 
     /**
-     * @notice Ràng buộc 1-1 `patientDidHash` ↔ ví ký ECDSA của bệnh nhân (chỉ 1 lần).
-     * @dev Gọi bởi Relayer, bác sĩ đang hoạt động hoặc Sở Y tế. Mọi chữ ký EIP-712 của bệnh nhân
-     *      được đối chiếu với `patientOwner[patientDidHash]`.
+     * @notice Phân công bác sĩ trực lãnh đạo của cơ sở — người xác nhận sau các ca cấp cứu Break-Glass.
+     * @dev Chỉ Quản lý của chính bệnh viện (lịch trực do bệnh viện phân công, không phải Sở Y tế).
+     *      `doctorWallet = address(0)` để bỏ phân công.
      */
-    function registerPatient(bytes32 patientDidHash, address patientWallet) external {
-        if (
-            !hasRole(RELAYER_ROLE, msg.sender) && !hasRole(DEFAULT_ADMIN_ROLE, msg.sender)
-                && !_isActiveDoctor(msg.sender)
-        ) revert Unauthorized(msg.sender);
+    function setDutyLeader(bytes32 facilityCode, address doctorWallet) external {
+        RegistryStorage storage $ = _getRegistryStorage();
+        Facility storage facility = $.facilities[facilityCode];
+        if (facility.registeredAt == 0) revert FacilityNotFound(facilityCode);
+        _checkOwnFacilityAdmin(facility);
+        if (doctorWallet != address(0)) {
+            if (!_isActiveDoctor(doctorWallet)) revert DoctorNotActive(doctorWallet);
+            bytes32 doctorFacility = $.doctors[doctorWallet].facilityCode;
+            if (doctorFacility != facilityCode) revert FacilityMismatch(facilityCode, doctorFacility);
+        }
+        $.dutyLeaders[facilityCode] = doctorWallet;
+        emit DutyLeaderAssigned(facilityCode, doctorWallet, msg.sender);
+    }
+
+    /**
+     * @notice Ràng buộc 1-1 `patientDidHash` ↔ ví ký ECDSA của bệnh nhân (chỉ 1 lần).
+     * @dev Chỉ Relayer (backend gửi hộ sau khi bệnh nhân đăng ký tài khoản) — quyền tối thiểu: Sở Y tế và bác sĩ
+     *      không cần, và không ai được đổi ví ký của bệnh nhân sau khi đã ràng buộc. Mọi chữ ký EIP-712 của bệnh
+     *      nhân được đối chiếu với `patientOwner[patientDidHash]`.
+     */
+    function registerPatient(bytes32 patientDidHash, address patientWallet) external onlyRole(RELAYER_ROLE) {
         if (patientDidHash == bytes32(0) || patientWallet == address(0)) revert ZeroValue();
         RegistryStorage storage $ = _getRegistryStorage();
         if ($.patientOwner[patientDidHash] != address(0)) revert PatientAlreadyRegistered(patientDidHash);
@@ -380,24 +431,6 @@ contract HealthChainRegistry is
         $.patientOwner[patientDidHash] = patientWallet;
         $.patientOfWallet[patientWallet] = patientDidHash;
         emit PatientRegistered(patientDidHash, patientWallet, msg.sender);
-    }
-
-    /**
-     * @notice Xoay ví ký của bệnh nhân (kịch bản khôi phục khóa khi ví cũ bị lộ / thất lạc).
-     * @dev Chỉ Sở Y tế sau khi xác minh danh tính off-chain. Chữ ký từ ví cũ lập tức mất hiệu lực.
-     *      Các consent đã cấp gắn với `patientDidHash` nên vẫn giữ nguyên.
-     */
-    function recoverPatientWallet(bytes32 patientDidHash, address newWallet) external onlyRole(DEFAULT_ADMIN_ROLE) {
-        if (newWallet == address(0)) revert ZeroValue();
-        RegistryStorage storage $ = _getRegistryStorage();
-        address oldWallet = $.patientOwner[patientDidHash];
-        if (oldWallet == address(0)) revert PatientNotRegistered(patientDidHash);
-        if ($.patientOfWallet[newWallet] != bytes32(0)) revert WalletAlreadyBound(newWallet);
-
-        delete $.patientOfWallet[oldWallet];
-        $.patientOwner[patientDidHash] = newWallet;
-        $.patientOfWallet[newWallet] = patientDidHash;
-        emit PatientWalletRecovered(patientDidHash, oldWallet, newWallet);
     }
 
     // =============================================================
@@ -490,32 +523,29 @@ contract HealthChainRegistry is
     }
 
     /**
-     * @notice Crypto-Shredding: đánh dấu hồ sơ đã bị tiêu hủy theo yêu cầu có chữ ký EIP-712 của bệnh nhân.
-     * @dev Với hồ sơ neo đơn lẻ, hợp đồng đối chiếu `patientDidHash` on-chain. Với hồ sơ chỉ nằm trong Merkle Batch
-     *      (lá không chứa `patientDidHash`), quyền sở hữu được Relayer xác minh off-chain trước khi gửi.
+     * @notice Crypto-Shredding theo quyết định của cơ sở y tế đang lưu trữ hồ sơ (hết thời hạn lưu trữ, lập nhầm
+     *         người bệnh, quyết định của cơ quan có thẩm quyền...). Backend đã xóa ciphertext + mọi wrapped DEK.
+     * @dev Chỉ Quản lý bệnh viện của chính cơ sở `facilityCode`. Người bệnh không tự tiêu hủy được vì hồ sơ bệnh án bắt buộc
+     *      lưu trữ theo Luật Khám bệnh, chữa bệnh. Hồ sơ neo đơn lẻ: hợp đồng đối chiếu `facilityCode` on-chain;
+     *      hồ sơ chỉ nằm trong Merkle Batch (lá không chứa mã cơ sở): backend xác minh cơ sở trước khi chấp nhận.
+     * @param reasonHash Băm lý do tiêu hủy (lý do dạng rõ chỉ lưu off-chain).
      */
-    function markRecordShredded(bytes32 recordId, bytes32 patientDidHash, uint256 deadline, bytes calldata patientSig)
-        external
-        onlyRole(RELAYER_ROLE)
-        nonReentrant
-    {
-        if (recordId == bytes32(0)) revert ZeroValue();
-        _checkDeadline(deadline);
+    function shredRecord(bytes32 recordId, bytes32 facilityCode, bytes32 reasonHash) external {
+        if (recordId == bytes32(0) || reasonHash == bytes32(0)) revert ZeroValue();
         RegistryStorage storage $ = _getRegistryStorage();
-        address owner = $.patientOwner[patientDidHash];
-        if (owner == address(0)) revert PatientNotRegistered(patientDidHash);
+        Facility storage facility = $.facilities[facilityCode];
+        if (facility.registeredAt == 0) revert FacilityNotFound(facilityCode);
+        _checkOwnFacilityAdmin(facility);
         if ($.shredded[recordId]) revert RecordAlreadyShredded(recordId);
 
         RecordAnchor storage record = $.records[recordId];
-        if (record.timestamp != 0 && record.patientDidHash != patientDidHash) revert RecordPatientMismatch(recordId);
-
-        bytes32 structHash =
-            keccak256(abi.encode(SHRED_RECORD_TYPEHASH, recordId, patientDidHash, _useNonce(owner), deadline));
-        _checkSignature(structHash, owner, patientSig);
+        if (record.timestamp != 0 && record.facilityCode != facilityCode) {
+            revert FacilityMismatch(record.facilityCode, facilityCode);
+        }
 
         $.shredded[recordId] = true;
         if (record.timestamp != 0) record.shredded = true;
-        emit RecordShredded(recordId, patientDidHash);
+        emit RecordShredded(recordId, facilityCode, msg.sender, reasonHash);
     }
 
     // =============================================================
@@ -591,6 +621,8 @@ contract HealthChainRegistry is
     /**
      * @notice Kiểm tra quyền O(1): bác sĩ & cơ sở còn hoạt động, consent đúng danh mục + còn hạn + chưa thu hồi,
      *         hoặc quyền cấp cứu còn hạn (chỉ cho Gói sinh tồn).
+     * @dev Chỉ tính quyền được cấp trong lần làm việc HIỆN TẠI của bác sĩ (`>= registeredAt`): bác sĩ nghỉ việc rồi
+     *      được cơ sở khác tiếp nhận không mang theo quyền cũ — bệnh nhân phải cấp lại.
      * @param categoryBit Bit (hoặc tập bit) danh mục cần truy cập — phải được cấp đủ toàn bộ.
      * @return isAllowed  Có quyền hay không.
      * @return accessMode {ACCESS_NONE} | {ACCESS_CONSENT} | {ACCESS_EMERGENCY}.
@@ -602,16 +634,19 @@ contract HealthChainRegistry is
     {
         if (categoryBit == 0 || !_isActiveDoctor(doctorWallet)) return (false, ACCESS_NONE);
         RegistryStorage storage $ = _getRegistryStorage();
+        uint64 employedSince = $.doctors[doctorWallet].registeredAt;
 
         Consent storage consent = $.consents[patientDidHash][doctorWallet];
         if (
-            !consent.revoked && block.timestamp < consent.expiresAt
+            !consent.revoked && block.timestamp < consent.expiresAt && consent.grantedAt >= employedSince
                 && (consent.categoryBitmask & categoryBit) == categoryBit
         ) {
             return (true, ACCESS_CONSENT);
         }
+        uint64 emergencyExpiry = $.emergencyExpiresAt[patientDidHash][doctorWallet];
         if (
-            categoryBit == EMERGENCY_SUMMARY_BIT && block.timestamp < $.emergencyExpiresAt[patientDidHash][doctorWallet]
+            categoryBit == EMERGENCY_SUMMARY_BIT && block.timestamp < emergencyExpiry
+                && emergencyExpiry - EMERGENCY_ACCESS_DURATION >= employedSince
         ) {
             return (true, ACCESS_EMERGENCY);
         }
@@ -622,8 +657,13 @@ contract HealthChainRegistry is
     //                4. CẤP CỨU BREAK-GLASS & HẬU KIỂM
     // =============================================================
 
-    /// @notice Bác sĩ trực 1 tạo yêu cầu cấp cứu (`reasonHash` = băm lý do, không lưu lý do dạng rõ).
-    function requestEmergencyAccess(bytes32 requestId, bytes32 patientDidHash, bytes32 reasonHash)
+    /**
+     * @notice Bác sĩ cấp cứu mở Gói sinh tồn của bệnh nhân NGAY (2 giờ) — không chờ ai duyệt, vì người bệnh không
+     *         tự quyết định được và điều trị không được chậm. Chống lạm dụng bằng kiểm soát SAU: hạn mức theo ngày,
+     *         sự kiện on-chain báo bệnh nhân ngay, trực lãnh đạo xác nhận sau và Quản lý bệnh viện hậu kiểm.
+     * @dev `reasonHash` = băm lý do (không lưu lý do dạng rõ). Chỉ mở bit Gói sinh tồn (xem {hasAccess}).
+     */
+    function openEmergencyAccess(bytes32 requestId, bytes32 patientDidHash, bytes32 reasonHash)
         external
         onlyActiveDoctor
     {
@@ -634,49 +674,64 @@ contract HealthChainRegistry is
         _consumeEmergencyQuota(msg.sender);
 
         bytes32 facilityCode = $.doctors[msg.sender].facilityCode;
+        uint64 expiresAt = uint64(block.timestamp) + EMERGENCY_ACCESS_DURATION;
         EmergencyRequest storage request = $.emergencyRequests[requestId];
         request.patientDidHash = patientDidHash;
         request.facilityCode = facilityCode;
         request.requester = msg.sender;
         request.reasonHash = reasonHash;
         request.requestedAt = uint64(block.timestamp);
-        emit EmergencyAccessRequested(requestId, patientDidHash, facilityCode, msg.sender, reasonHash);
+        request.expiresAt = expiresAt;
+        $.emergencyExpiresAt[patientDidHash][msg.sender] = expiresAt;
+        emit EmergencyAccessOpened(requestId, patientDidHash, facilityCode, msg.sender, reasonHash, expiresAt);
     }
 
     /**
-     * @notice Bác sĩ trực 2 (khác bác sĩ 1, cùng cơ sở y tế) xác nhận — mở quyền Gói sinh tồn cho bác sĩ 1 trong 2 giờ.
+     * @notice Bác sĩ trực lãnh đạo của cơ sở (khác người mở) xác nhận SAU ca cấp cứu. Luật KCB 2023: khi người bệnh
+     *         không tự quyết định được và không có người đại diện, người trực lãnh đạo của cơ sở quyết định.
+     * @dev `confirmed = false` (không xác nhận) bắt buộc kèm `reviewNoteHash` và đóng quyền xem ngay nếu còn hiệu lực.
+     *      Ca do chính trực lãnh đạo mở không tự xác nhận được — chuyển thẳng Quản lý bệnh viện hậu kiểm.
      */
-    function approveEmergencyAccess(bytes32 requestId) external onlyActiveDoctor {
+    function reviewEmergencyAccess(bytes32 requestId, bool confirmed, bytes32 reviewNoteHash)
+        external
+        onlyActiveDoctor
+    {
+        if (!confirmed && reviewNoteHash == bytes32(0)) revert ZeroValue();
         RegistryStorage storage $ = _getRegistryStorage();
         EmergencyRequest storage request = $.emergencyRequests[requestId];
         if (request.requestedAt == 0) revert EmergencyRequestNotFound(requestId);
-        if (request.approved) revert EmergencyAlreadyApproved(requestId);
-        if (msg.sender == request.requester) revert SelfApprovalNotAllowed();
-        bytes32 approverFacility = $.doctors[msg.sender].facilityCode;
-        if (approverFacility != request.facilityCode) revert FacilityMismatch(request.facilityCode, approverFacility);
-        if (!_isActiveDoctor(request.requester)) revert DoctorNotActive(request.requester);
-        if (block.timestamp > uint256(request.requestedAt) + EMERGENCY_REQUEST_TTL) {
-            revert EmergencyRequestExpired(requestId);
-        }
-        _consumeEmergencyQuota(msg.sender);
+        if (request.reviewed) revert EmergencyAlreadyReviewed(requestId);
+        if (msg.sender == request.requester) revert SelfReviewNotAllowed();
+        bytes32 reviewerFacility = $.doctors[msg.sender].facilityCode;
+        if (reviewerFacility != request.facilityCode) revert FacilityMismatch(request.facilityCode, reviewerFacility);
+        if ($.dutyLeaders[request.facilityCode] != msg.sender) revert NotDutyLeader(msg.sender);
 
-        uint64 expiresAt = uint64(block.timestamp) + EMERGENCY_ACCESS_DURATION;
-        request.approver = msg.sender;
-        request.approvedAt = uint64(block.timestamp);
-        request.expiresAt = expiresAt;
-        request.approved = true;
-        $.emergencyExpiresAt[request.patientDidHash][request.requester] = expiresAt;
-        emit EmergencyAccessGranted(requestId, request.patientDidHash, request.requester, msg.sender, expiresAt);
+        request.reviewer = msg.sender;
+        request.reviewedAt = uint64(block.timestamp);
+        request.reviewed = true;
+        request.confirmed = confirmed;
+        if (!confirmed && request.expiresAt > block.timestamp) {
+            uint64 nowTs = uint64(block.timestamp);
+            // Chỉ đóng đúng lần mở này: nếu bác sĩ đã mở lại ca mới cho cùng bệnh nhân thì hạn của ca mới giữ nguyên.
+            if ($.emergencyExpiresAt[request.patientDidHash][request.requester] == request.expiresAt) {
+                $.emergencyExpiresAt[request.patientDidHash][request.requester] = nowTs;
+            }
+            request.expiresAt = nowTs;
+        }
+        emit EmergencyAccessReviewed(requestId, msg.sender, confirmed, reviewNoteHash);
     }
 
-    /// @notice Thanh tra (Sở Y tế) hoặc quản trị viên cơ sở xác nhận đã hậu kiểm ca cấp cứu.
+    /**
+     * @notice Quản lý bệnh viện của cơ sở nơi xảy ra ca cấp cứu xác nhận đã hậu kiểm (phòng Kế hoạch tổng hợp / Quản lý chất lượng).
+     * @dev Sở Y tế chỉ giám sát, thanh tra (đọc nhật ký), không ký hậu kiểm thay bệnh viện.
+     */
     function markEmergencyAudited(bytes32 requestId, bytes32 auditNoteHash) external {
         if (auditNoteHash == bytes32(0)) revert ZeroValue();
         RegistryStorage storage $ = _getRegistryStorage();
         EmergencyRequest storage request = $.emergencyRequests[requestId];
         if (request.requestedAt == 0) revert EmergencyRequestNotFound(requestId);
-        _checkFacilityAuthority($.facilities[request.facilityCode]);
-        if (!request.approved) revert EmergencyNotApproved(requestId);
+        _checkOwnFacilityAdmin($.facilities[request.facilityCode]);
+        // Hậu kiểm không chờ trực lãnh đạo xác nhận: Quản lý kiểm tra MỌI ca, kể cả ca chưa/không được xác nhận.
         if (request.audited) revert EmergencyAlreadyAudited(requestId);
 
         request.audited = true;
@@ -759,6 +814,15 @@ contract HealthChainRegistry is
         return _getRegistryStorage().emergencyExpiresAt[patientDidHash][doctorWallet];
     }
 
+    /// @notice Giấy phép hành nghề của bác sĩ đã bị Sở Y tế thu hồi (vĩnh viễn) hay chưa.
+    function isLicenseRevoked(address doctorWallet) external view returns (bool) {
+        return _getRegistryStorage().licenseRevoked[doctorWallet];
+    }
+
+    function dutyLeader(bytes32 facilityCode) external view returns (address) {
+        return _getRegistryStorage().dutyLeaders[facilityCode];
+    }
+
     function emergencyDailyCount(address doctorWallet, uint256 dayIndex) external view returns (uint256) {
         return _getRegistryStorage().emergencyDailyCount[doctorWallet][dayIndex];
     }
@@ -778,9 +842,19 @@ contract HealthChainRegistry is
         return doctor.active && hasRole(DOCTOR_ROLE, wallet) && $.facilities[doctor.facilityCode].active;
     }
 
-    /// @dev Sở Y tế, hoặc đúng quản trị viên của cơ sở y tế `facility`.
-    function _checkFacilityAuthority(Facility storage facility) private view {
-        if (hasRole(DEFAULT_ADMIN_ROLE, msg.sender)) return;
+    /// @dev Vô hiệu bác sĩ tức thì: mất DOCTOR_ROLE, bỏ phân công trực lãnh đạo nếu đang trực.
+    function _deactivateDoctor(RegistryStorage storage $, Doctor storage doctor, address doctorWallet) private {
+        doctor.active = false;
+        doctor.revokedAt = uint64(block.timestamp);
+        _revokeRole(DOCTOR_ROLE, doctorWallet);
+        if ($.dutyLeaders[doctor.facilityCode] == doctorWallet) {
+            delete $.dutyLeaders[doctor.facilityCode];
+            emit DutyLeaderAssigned(doctor.facilityCode, address(0), msg.sender);
+        }
+    }
+
+    /// @dev Đúng Quản lý của bệnh viện `facility` (Sở Y tế không thay bệnh viện thực hiện nghiệp vụ nội bộ).
+    function _checkOwnFacilityAdmin(Facility storage facility) private view {
         if (facility.admin != msg.sender || !hasRole(FACILITY_ADMIN_ROLE, msg.sender)) {
             revert Unauthorized(msg.sender);
         }
