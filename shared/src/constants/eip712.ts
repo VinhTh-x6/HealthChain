@@ -21,7 +21,6 @@ export const GRANT_CONSENT_TYPE =
   "GrantConsent(bytes32 patientDidHash,address patientSigner,address doctorWallet,uint32 categoryBitmask,uint64 expiresAt,uint256 nonce,uint256 deadline)";
 export const REVOKE_CONSENT_TYPE =
   "RevokeConsent(bytes32 patientDidHash,address patientSigner,address doctorWallet,uint256 nonce,uint256 deadline)";
-export const SHRED_RECORD_TYPE = "ShredRecord(bytes32 recordId,bytes32 patientDidHash,uint256 nonce,uint256 deadline)";
 
 export const GRANT_CONSENT_TYPES: Record<string, TypedDataField[]> = {
   GrantConsent: [
@@ -45,15 +44,6 @@ export const REVOKE_CONSENT_TYPES: Record<string, TypedDataField[]> = {
   ],
 };
 
-export const SHRED_RECORD_TYPES: Record<string, TypedDataField[]> = {
-  ShredRecord: [
-    { name: "recordId", type: "bytes32" },
-    { name: "patientDidHash", type: "bytes32" },
-    { name: "nonce", type: "uint256" },
-    { name: "deadline", type: "uint256" },
-  ],
-};
-
 export interface GrantConsentMessage {
   patientDidHash: string;
   patientSigner: string;
@@ -72,9 +62,3 @@ export interface RevokeConsentMessage {
   deadline: bigint | number;
 }
 
-export interface ShredRecordMessage {
-  recordId: string;
-  patientDidHash: string;
-  nonce: bigint | number;
-  deadline: bigint | number;
-}

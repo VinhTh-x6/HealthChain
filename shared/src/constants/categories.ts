@@ -24,11 +24,11 @@ export const UINT32_MAX = 0xffff_ffff;
 
 /** Nhãn tiếng Việt hiển thị cho người dùng (không dùng thuật ngữ kỹ thuật). */
 export const CATEGORY_LABELS_VI: Readonly<Record<CategoryKey, string>> = {
-  EMERGENCY_SUMMARY: "Gói thông tin cấp cứu",
+  EMERGENCY_SUMMARY: "Thông tin cấp cứu",
   LAB_RESULT: "Kết quả xét nghiệm",
   IMAGING: "Chẩn đoán hình ảnh",
   PRESCRIPTION: "Đơn thuốc",
-  IMMUNIZATION: "Lịch sử tiêm chủng",
+  IMMUNIZATION: "Tiêm chủng",
   GENERAL_EXAM: "Khám tổng quát",
 };
 

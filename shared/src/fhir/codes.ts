@@ -102,4 +102,64 @@ export const LOINC_COMMON: Readonly<Record<string, string>> = {
   "718-7": "Hemoglobin [Mass/volume] in Blood",
   "2093-3": "Cholesterol [Mass/volume] in Serum or Plasma",
   "2160-0": "Creatinine [Mass/volume] in Serum or Plasma",
+  // Đơn vị mmol/L, µmol/L — cách các phòng xét nghiệm ở Việt Nam thường trả kết quả.
+  "14771-0": "Glucose [Moles/volume] in Serum or Plasma --fasting",
+  "14647-2": "Cholesterol [Moles/volume] in Serum or Plasma",
+  "14682-9": "Creatinine [Moles/volume] in Serum or Plasma",
+  // Dấu hiệu sinh tồn (bộ mã của hồ sơ Vital Signs trong FHIR R4).
+  "8867-4": "Heart rate",
+  "8480-6": "Systolic blood pressure",
+  "8462-4": "Diastolic blood pressure",
+  "8310-5": "Body temperature",
+  "9279-1": "Respiratory rate",
+  "59408-5": "Oxygen saturation in Arterial blood by Pulse oximetry",
+  "29463-7": "Body weight",
+  "8302-2": "Body height",
+};
+
+/** LOINC nhóm máu ABO & Rh — dùng khi xuất Gói sinh tồn ra FHIR R4 chuẩn. */
+export const LOINC_BLOOD_GROUP = "882-1";
+/** LOINC bảng huyết áp (gộp tâm thu + tâm trương) theo hồ sơ Vital Signs của FHIR R4. */
+export const LOINC_BP_PANEL = "85354-9";
+
+export interface VitalSignPreset {
+  loinc: string;
+  /** Tên hiển thị tiếng Việt. */
+  name: string;
+  /** Đơn vị hiển thị cho bác sĩ/bệnh nhân. */
+  unit: string;
+  /** Mã đơn vị UCUM tương ứng (bắt buộc theo hồ sơ Vital Signs khi xuất FHIR). */
+  ucum: string;
+  /** Khoảng tham chiếu thường dùng cho người trưởng thành — bác sĩ sửa được. */
+  range: string;
+}
+
+/** Bộ dấu hiệu sinh tồn khi khám — thứ tự theo phiếu khám thông dụng. */
+export const VITAL_SIGNS: readonly VitalSignPreset[] = [
+  { loinc: "8867-4", name: "Mạch", unit: "lần/phút", ucum: "/min", range: "60 - 100" },
+  { loinc: "8480-6", name: "Huyết áp tâm thu", unit: "mmHg", ucum: "mm[Hg]", range: "90 - 139" },
+  { loinc: "8462-4", name: "Huyết áp tâm trương", unit: "mmHg", ucum: "mm[Hg]", range: "60 - 89" },
+  { loinc: "8310-5", name: "Nhiệt độ", unit: "°C", ucum: "Cel", range: "36 - 37.5" },
+  { loinc: "9279-1", name: "Nhịp thở", unit: "lần/phút", ucum: "/min", range: "16 - 20" },
+  { loinc: "59408-5", name: "SpO2", unit: "%", ucum: "%", range: "95 - 100" },
+  { loinc: "29463-7", name: "Cân nặng", unit: "kg", ucum: "kg", range: "" },
+  { loinc: "8302-2", name: "Chiều cao", unit: "cm", ucum: "cm", range: "" },
+];
+
+export const VITAL_SIGN_LOINCS: ReadonlySet<string> = new Set(VITAL_SIGNS.map((v) => v.loinc));
+
+/** Đơn vị hiển thị → mã UCUM (http://unitsofmeasure.org). Không có trong bảng thì chỉ xuất chữ hiển thị. */
+export const UCUM_OF_UNIT: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(VITAL_SIGNS.map((v) => [v.unit, v.ucum])),
+  "mmol/L": "mmol/L",
+  "µmol/L": "umol/L",
+  "umol/L": "umol/L",
+  "mg/dL": "mg/dL",
+  "g/L": "g/L",
+  "g/dL": "g/dL",
+  "U/L": "U/L",
+  "%": "%",
+  "/min": "/min",
+  "mm[Hg]": "mm[Hg]",
+  "Cel": "Cel",
 };

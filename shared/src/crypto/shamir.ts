@@ -1,4 +1,4 @@
-import { getBytes, hexlify, sha256 } from "ethers";
+import { getBytes, hexlify, sha256, toUtf8Bytes } from "ethers";
 import { SHAMIR_DEFAULT } from "../constants/protocol";
 
 /* -------------------------------------------------------------------------- */
@@ -247,4 +247,14 @@ export function splitSecretEncoded(secret: Uint8Array, options: SplitOptions = {
 /** Tiện ích: ghép bí mật từ các mảnh dạng chuỗi. */
 export function combineEncodedShares(encoded: readonly string[]): Uint8Array {
   return combineShares(encoded.map(decodeShare));
+}
+
+/**
+ * "Bằng chứng" sở hữu mã QR khôi phục: SHA-256 (tách miền) của mảnh đã chuẩn hóa → 64 ký tự hex.
+ * Một chiều: máy chủ lưu băm của bằng chứng này để cho phép đặt lại mật khẩu bằng mã QR,
+ * nhưng không bao giờ thấy (hay suy ra được) chính mảnh khóa.
+ */
+export function recoveryProofFromShare(encoded: string): string {
+  const canonical = encodeShare(decodeShare(encoded));
+  return sha256(toUtf8Bytes(`healthchain:recovery-proof:v1:${canonical}`)).slice(2);
 }

@@ -14,7 +14,7 @@ export const USER_ROLES = Object.values(UserRole) as UserRole[];
 
 export const USER_ROLE_LABELS_VI: Readonly<Record<UserRole, string>> = {
   ADMIN: "Sở Y tế",
-  FACILITY_ADMIN: "Quản trị cơ sở y tế",
+  FACILITY_ADMIN: "Quản lý bệnh viện",
   DOCTOR: "Bác sĩ",
   PATIENT: "Bệnh nhân",
 };
