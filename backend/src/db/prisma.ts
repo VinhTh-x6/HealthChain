@@ -2,7 +2,6 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client";
 
 export type { PrismaClient };
-export type DbClient = PrismaClient;
 
 /**
  * Phiên PostgreSQL luôn chạy ở múi giờ UTC: Prisma lưu `DateTime` vào cột `timestamp` (không múi giờ) theo UTC,

@@ -1,7 +1,5 @@
 import type { RegistryReader } from "../chain/registry";
 
-export type DoctorAccessMode = "CREATOR" | "CONSENT" | "EMERGENCY";
-
 /**
  * Kiểm tra quyền của bác sĩ trên Smart Contract (có cache trong phạm vi 1 request).
  *  - Hồ sơ do chính bác sĩ tạo: yêu cầu bác sĩ còn hành nghề (`isActiveDoctor`, gồm cả cơ sở còn hoạt động).

@@ -65,7 +65,7 @@ export function consentsRouter(ctx: AppContext): Router {
     if (records.length !== recordIds.length || records.some((r) => r.patientId !== me.id)) {
       throw badRequest("Có hồ sơ không thuộc về bạn.", undefined, "RECORD_NOT_OWNED");
     }
-    if (records.some((r) => r.anchorStatus === "SHREDDED")) throw badRequest("Không thể chia sẻ hồ sơ đã tiêu hủy.", undefined, "RECORD_SHREDDED");
+    if (records.some((r) => r.anchorStatus === "SHREDDED")) throw badRequest("Không thể chia sẻ hồ sơ đã hủy.", undefined, "RECORD_SHREDDED");
     if (records.some((r) => (r.categoryBitmask & ~body.categoryBitmask) !== 0)) {
       throw badRequest("Có hồ sơ nằm ngoài danh mục được chia sẻ.", undefined, "RECORD_OUT_OF_SCOPE");
     }

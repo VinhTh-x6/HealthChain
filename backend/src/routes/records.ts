@@ -1,18 +1,17 @@
 import { Router, type Request } from "express";
 import { z } from "zod";
 import { AccessMode, AccessType, Category, fromBitmask } from "@healthchain/shared/constants";
-import { SHRED_RECORD_TYPES, assertPatientSignature } from "../chain/eip712";
 import type { AppContext } from "../context";
 import type { HealthRecord, KeyType, Prisma } from "../generated/prisma/client";
 import { authOf, requireAuth, requireRole, type AuthUser } from "../middleware/auth";
 import { parseBody, parseParams, parseQuery } from "../middleware/validate";
-import { badRequest, conflict, forbidden, notFound } from "../lib/httpError";
+import { badRequest, conflict, forbidden, gone, notFound } from "../lib/httpError";
 import { Bytes32Schema, SignatureSchema, UuidSchema, base64Schema, randomBytes32, sameAddress } from "../lib/hex";
 import { createLogger, errorMeta } from "../lib/logger";
 import { createDoctorAccessChecker } from "../services/access";
 import { recoverDoctorSigner, verifyRecordIntegrity } from "../services/integrity";
-import { enqueueAccessLog, enqueueJob, lockScope } from "../services/outbox";
-import { MAX_ATTACHMENT_BYTES, MAX_RECORD_CIPHERTEXT_BYTES, WrappedDekSchema } from "../services/schemas";
+import { enqueueAccessLog, enqueueJob } from "../services/outbox";
+import { MAX_ATTACHMENT_BYTES, MAX_RECORD_CIPHERTEXT_BYTES, toDateOnly, WrappedDekSchema } from "../services/schemas";
 
 const log = createLogger("records");
 
@@ -46,6 +45,8 @@ const EncryptedPayloadShape = {
   doctorSignature: SignatureSchema,
   wrappedDekForPatient: WrappedDekSchema,
   wrappedDekForCreator: WrappedDekSchema,
+  /** DEK bọc bằng khóa công khai của cơ sở lưu trữ — cơ sở đọc được hồ sơ mình lưu trữ khi bác sĩ lập đã nghỉ. */
+  wrappedDekForFacility: WrappedDekSchema,
   attachment: AttachmentSchema.optional(),
 };
 
@@ -59,12 +60,6 @@ const CreateRecordBody = z.strictObject({
 const AmendRecordBody = z.strictObject({
   amendmentReason: z.string().trim().min(5, { error: "Lý do đính chính tối thiểu 5 ký tự" }).max(1000),
   ...EncryptedPayloadShape,
-});
-
-const ShredBody = z.strictObject({
-  deadline: z.number().int().positive(),
-  nonce: z.number().int().min(0),
-  signature: SignatureSchema,
 });
 
 const IdParams = z.object({ id: Bytes32Schema });
@@ -93,8 +88,9 @@ function assertEncryptedPayload(body: EncryptedPayload, doctorWallet: string) {
   if (looksLikePlaintext(body.ciphertext) || (body.attachment && looksLikePlaintext(body.attachment.ciphertext))) {
     throw badRequest("Nội dung hồ sơ phải được mã hóa trên thiết bị trước khi gửi.", undefined, "PLAINTEXT_REJECTED");
   }
-  if (body.wrappedDekForPatient === body.wrappedDekForCreator) {
-    throw badRequest("Khóa bọc cho bệnh nhân và bác sĩ phải khác nhau.", undefined, "INVALID_WRAPPED_KEYS");
+  const wraps = [body.wrappedDekForPatient, body.wrappedDekForCreator, body.wrappedDekForFacility];
+  if (new Set(wraps).size !== wraps.length) {
+    throw badRequest("Khóa bọc cho bệnh nhân, bác sĩ và cơ sở phải khác nhau.", undefined, "INVALID_WRAPPED_KEYS");
   }
   if (!sameAddress(recoverDoctorSigner(body.dataHash, body.doctorSignature), doctorWallet)) {
     throw badRequest("Chữ ký số của bác sĩ trên hồ sơ không hợp lệ.", undefined, "INVALID_DOCTOR_SIGNATURE");
@@ -104,7 +100,7 @@ function assertEncryptedPayload(body: EncryptedPayload, doctorWallet: string) {
 const recordInclude = (viewerId: string) =>
   ({
     wrappedKeys: { where: { recipientUserId: viewerId } },
-    patient: { select: { id: true, fullName: true, patientDidHash: true } },
+    patient: { select: { id: true, fullName: true, birthDate: true, gender: true, patientDidHash: true } },
     facility: { select: { id: true, name: true, facilityCode: true } },
     creatorDoctor: { select: { id: true, fullName: true } },
     nextRecord: { select: { id: true } },
@@ -112,15 +108,22 @@ const recordInclude = (viewerId: string) =>
 
 type RecordWithRelations = Prisma.HealthRecordGetPayload<{ include: ReturnType<typeof recordInclude> }>;
 
-function recordDto(
-  r: RecordWithRelations,
-  key: { wrappedDek: string; keyType: KeyType } | null,
-  accessMode: "OWNER" | "CREATOR" | "CONSENT" | "EMERGENCY",
-) {
+/** `FACILITY` = DEK bọc cho khóa lưu trữ của cơ sở (cột `facilityWrappedDek`, không nằm trong `wrapped_keys`). */
+type RecordKey = { wrappedDek: string; keyType: KeyType | "FACILITY" };
+type AccessModeDto = "OWNER" | "CREATOR" | "FACILITY" | "CONSENT" | "EMERGENCY";
+
+function recordDto(r: RecordWithRelations, key: RecordKey | null, accessMode: AccessModeDto) {
   const shredded = r.anchorStatus === "SHREDDED";
   return {
     id: r.id,
-    patient: { id: r.patient.id, fullName: r.patient.fullName },
+    patient: {
+      id: r.patient.id,
+      fullName: r.patient.fullName,
+      birthDate: toDateOnly(r.patient.birthDate),
+      gender: r.patient.gender,
+      /** Mã ẩn danh trên chuỗi (đã có sẵn trong `subject` của hồ sơ) — dùng khi xuất FHIR `Patient.identifier`. */
+      patientDidHash: r.patient.patientDidHash,
+    },
     version: r.version,
     previousRecordId: r.previousRecordId,
     previousRecordHash: r.previousRecordHash,
@@ -132,6 +135,7 @@ function recordDto(
     anchorStatus: r.anchorStatus,
     createdAt: r.createdAt,
     shreddedAt: r.shreddedAt,
+    shredReason: r.shredReason,
     facility: { id: r.facility.id, name: r.facility.name, code: r.facility.facilityCode },
     creatorDoctor: { id: r.creatorDoctor.id, fullName: r.creatorDoctor.fullName },
     accessMode,
@@ -161,6 +165,13 @@ export function recordsRouter(ctx: AppContext): Router {
     if (!(await ctx.reader.isActiveDoctor(me.walletAddress))) {
       throw forbidden("Chứng chỉ hành nghề của bạn không còn hiệu lực trên hệ thống.", "DOCTOR_NOT_ACTIVE");
     }
+    const facility = await ctx.prisma.facility.findUnique({ where: { id: me.facilityId }, select: { rsaPublicKey: true } });
+    if (!facility?.rsaPublicKey) {
+      throw conflict(
+        "Bệnh viện chưa thiết lập khóa lưu trữ hồ sơ. Vui lòng liên hệ Quản lý bệnh viện.",
+        "FACILITY_KEY_MISSING",
+      );
+    }
     return { wallet: me.walletAddress, facilityId: me.facilityId };
   }
 
@@ -178,9 +189,12 @@ export function recordsRouter(ctx: AppContext): Router {
   }
 
   /** Ghi hồ sơ + 2 wrapped DEK + job Outbox trong CÙNG một transaction (Transactional Outbox). */
-  async function persistRecord(data: Prisma.HealthRecordUncheckedCreateInput, keys: { patient: string; creator: string }) {
+  async function persistRecord(
+    data: Prisma.HealthRecordUncheckedCreateInput,
+    keys: { patient: string; creator: string; facility: string },
+  ) {
     const record = await ctx.prisma.$transaction(async (tx) => {
-      const created = await tx.healthRecord.create({ data });
+      const created = await tx.healthRecord.create({ data: { ...data, facilityWrappedDek: keys.facility } });
       await tx.wrappedKey.createMany({
         data: [
           { recordId: created.id, recipientUserId: data.patientId, wrappedDek: keys.patient, keyType: "PATIENT" },
@@ -213,6 +227,9 @@ export function recordsRouter(ctx: AppContext): Router {
     if ((body.categoryBitmask === Category.EMERGENCY_SUMMARY) !== (body.fhirResourceType === "Bundle")) {
       throw badRequest("Gói sinh tồn phải là FHIR Bundle (và ngược lại).", undefined, "CATEGORY_RESOURCE_MISMATCH");
     }
+    if ((body.categoryBitmask === Category.IMMUNIZATION) !== (body.fhirResourceType === "Immunization")) {
+      throw badRequest("Hồ sơ tiêm chủng phải là FHIR Immunization (và ngược lại).", undefined, "CATEGORY_RESOURCE_MISMATCH");
+    }
     assertEncryptedPayload(body, doctor.wallet);
     const patient = await ctx.prisma.user.findUnique({ where: { id: body.patientId } });
     if (!patient || patient.role !== "PATIENT" || !patient.isActive || !patient.patientDidHash) {
@@ -237,7 +254,7 @@ export function recordsRouter(ctx: AppContext): Router {
           doctorSignature: body.doctorSignature,
           anchorStatus: "PENDING_ANCHOR",
         },
-        { patient: body.wrappedDekForPatient, creator: body.wrappedDekForCreator },
+        { patient: body.wrappedDekForPatient, creator: body.wrappedDekForCreator, facility: body.wrappedDekForFacility },
       );
       res.status(202).json({ record: createdResponse(record) });
     } catch (error) {
@@ -263,13 +280,17 @@ export function recordsRouter(ctx: AppContext): Router {
     if (prev.facilityId !== doctor.facilityId) {
       throw forbidden("Chỉ cơ sở y tế tạo hồ sơ mới được đính chính.", "AMENDMENT_FACILITY_MISMATCH");
     }
-    if (prev.anchorStatus === "SHREDDED") throw conflict("Hồ sơ đã bị tiêu hủy.", "RECORD_SHREDDED");
+    if (prev.anchorStatus === "SHREDDED") throw conflict("Hồ sơ đã bị hủy.", "RECORD_SHREDDED");
     if (prev.nextRecord) {
       throw conflict("Hồ sơ đã được đính chính, hãy đính chính phiên bản mới nhất.", "RECORD_ALREADY_AMENDED", {
         nextRecordId: prev.nextRecord.id,
       });
     }
-    if (prev.wrappedKeys.some((k) => k.wrappedDek === body.wrappedDekForPatient) || body.dataHash === prev.dataHash) {
+    if (
+      prev.wrappedKeys.some((k) => k.wrappedDek === body.wrappedDekForPatient) ||
+      prev.facilityWrappedDek === body.wrappedDekForFacility ||
+      body.dataHash === prev.dataHash
+    ) {
       throw badRequest("Bản đính chính phải được mã hóa bằng khóa mới.", undefined, "KEY_ROTATION_REQUIRED");
     }
     assertEncryptedPayload(body, doctor.wallet);
@@ -295,7 +316,7 @@ export function recordsRouter(ctx: AppContext): Router {
           doctorSignature: body.doctorSignature,
           anchorStatus: "PENDING_ANCHOR",
         },
-        { patient: body.wrappedDekForPatient, creator: body.wrappedDekForCreator },
+        { patient: body.wrappedDekForPatient, creator: body.wrappedDekForCreator, facility: body.wrappedDekForFacility },
       );
       res.status(202).json({ record: createdResponse(record) });
     } catch (error) {
@@ -305,8 +326,12 @@ export function recordsRouter(ctx: AppContext): Router {
   });
 
   /**
-   * Quyết định trả ciphertext cho bác sĩ. Hồ sơ được chia sẻ BẮT BUỘC qua `hasAccess` trên Smart Contract
-   * (danh mục + thời hạn + chưa thu hồi + bác sĩ còn hành nghề) và còn khóa SHARED chưa hết hạn.
+   * Quyết định trả ciphertext cho bác sĩ, theo thứ tự:
+   *  1. Bác sĩ lập hồ sơ, còn làm việc tại cơ sở lưu trữ → khóa CREATOR.
+   *  2. Bác sĩ ĐANG làm việc tại cơ sở lưu trữ (đồng nghiệp, hoặc người lập khi khóa riêng không còn) → khóa của
+   *     cơ sở: hồ sơ bệnh án thuộc cơ sở (Luật KCB 2023), không cần bệnh nhân chia sẻ — vẫn ghi nhật ký on-chain.
+   *  3. Hồ sơ được chia sẻ: BẮT BUỘC qua `hasAccess` trên Smart Contract (danh mục + thời hạn + chưa thu hồi +
+   *     bác sĩ còn hành nghề) và còn khóa SHARED chưa hết hạn.
    */
   async function resolveDoctorAccess(
     checker: ReturnType<typeof createDoctorAccessChecker>,
@@ -314,10 +339,14 @@ export function recordsRouter(ctx: AppContext): Router {
     record: RecordWithRelations,
   ) {
     if (record.anchorStatus === "SHREDDED" || !record.patient.patientDidHash) return null;
-    if (record.creatorDoctorId === me.id) {
-      const key = record.wrappedKeys.find((k) => k.keyType === "CREATOR");
+    // Bác sĩ tạo hồ sơ chỉ đọc lại bằng khóa CREATOR khi vẫn làm việc tại cơ sở đang lưu trữ hồ sơ đó: hồ sơ bệnh án
+    // thuộc cơ sở, chuyển công tác sang viện khác thì phải được bệnh nhân chia sẻ như mọi bác sĩ khác.
+    if (record.facilityId === me.facilityId) {
+      const creatorKey = record.creatorDoctorId === me.id ? record.wrappedKeys.find((k) => k.keyType === "CREATOR") : undefined;
+      const key: RecordKey | undefined =
+        creatorKey ?? (record.facilityWrappedDek ? { wrappedDek: record.facilityWrappedDek, keyType: "FACILITY" } : undefined);
       if (!key || !(await checker.isActive())) return null;
-      return { key, mode: "CREATOR" as const, accessType: AccessType.NORMAL };
+      return { key, mode: creatorKey ? ("CREATOR" as const) : ("FACILITY" as const), accessType: AccessType.NORMAL };
     }
     const now = new Date();
     const key = record.wrappedKeys.find((k) => k.keyType === "SHARED" && (!k.expiresAt || k.expiresAt > now));
@@ -375,7 +404,10 @@ export function recordsRouter(ctx: AppContext): Router {
         ...(query.patientId ? { patientId: query.patientId } : {}),
         ...categoryFilter,
         OR: [
-          { creatorDoctorId: me.id },
+          // Không lọc theo bệnh nhân → chỉ hồ sơ mình lập; mở hồ sơ một bệnh nhân → mọi hồ sơ cơ sở mình lưu trữ.
+          ...(me.facilityId
+            ? [query.patientId ? { facilityId: me.facilityId } : { creatorDoctorId: me.id, facilityId: me.facilityId }]
+            : []),
           {
             wrappedKeys: {
               some: {
@@ -412,6 +444,10 @@ export function recordsRouter(ctx: AppContext): Router {
       return { me, record, dto: recordDto(record, record.wrappedKeys.find((k) => k.keyType === "PATIENT") ?? null, "OWNER") };
     }
     if (me.role !== "DOCTOR" || !me.walletAddress) throw forbidden();
+    // Trạng thái tiêu hủy vốn công khai qua trang kiểm chứng QR — báo đúng bản chất thay vì "không có quyền".
+    if (record.anchorStatus === "SHREDDED") {
+      throw gone("Hồ sơ đã được cơ sở lưu trữ hủy theo căn cứ hợp pháp — nội dung và mọi khóa giải mã không còn tồn tại.", "RECORD_SHREDDED");
+    }
     const decision = await resolveDoctorAccess(createDoctorAccessChecker(ctx.reader, me.walletAddress), me, record);
     if (!decision) {
       throw forbidden("Bạn không có quyền xem hồ sơ này hoặc quyền đã hết hạn / bị thu hồi.", "ACCESS_DENIED");
@@ -439,62 +475,6 @@ export function recordsRouter(ctx: AppContext): Router {
   router.post("/records/:id/verify", auth, async (req, res) => {
     const { id } = parseParams(req, IdParams);
     res.json({ verification: await verifyRecordIntegrity(ctx.prisma, ctx.reader, id) });
-  });
-
-  /**
-   * Crypto-Shredding (quyền xóa theo NĐ 13/2023): xóa ciphertext + tệp + MỌI wrapped DEK ngay lập tức,
-   * rồi Relayer đẩy `markRecordShredded` (chữ ký EIP-712 của bệnh nhân) lên chuỗi qua Outbox.
-   */
-  router.post("/records/:id/shred", auth, requireRole("PATIENT"), async (req, res) => {
-    const me = authOf(req);
-    const { id } = parseParams(req, IdParams);
-    const body = parseBody(req, ShredBody);
-    const record = await ctx.prisma.healthRecord.findUnique({ where: { id } });
-    if (!record || record.patientId !== me.id) throw notFound("Không tìm thấy hồ sơ.", "RECORD_NOT_FOUND");
-    if (record.anchorStatus === "SHREDDED") throw conflict("Hồ sơ đã được tiêu hủy trước đó.", "RECORD_SHREDDED");
-    if (!me.walletAddress || !me.patientDidHash) throw forbidden();
-
-    const message = { recordId: id, patientDidHash: me.patientDidHash, nonce: body.nonce, deadline: body.deadline };
-    const result = await ctx.prisma.$transaction(async (tx) => {
-      await lockScope(tx, `patient-sign:${me.id}`);
-      await assertPatientSignature({
-        db: tx,
-        chain: ctx.chain,
-        reader: ctx.reader,
-        patientWallet: me.walletAddress!,
-        patientDidHash: me.patientDidHash!,
-        types: SHRED_RECORD_TYPES,
-        message,
-        signature: body.signature,
-      });
-      const updated = await tx.healthRecord.update({
-        where: { id },
-        data: { ciphertext: null, iv: null, attachmentPath: null, anchorStatus: "SHREDDED", shreddedAt: new Date() },
-      });
-      const deletedKeys = await tx.wrappedKey.deleteMany({ where: { recordId: id } });
-      await enqueueJob(
-        tx,
-        "SHRED_RECORD",
-        {
-          recordId: id,
-          patientDidHash: me.patientDidHash!,
-          deadline: String(body.deadline),
-          nonce: String(body.nonce),
-          signature: body.signature,
-        },
-        me.walletAddress!,
-      );
-      return { updated, deletedKeys: deletedKeys.count };
-    }, { timeout: 20_000 });
-    if (record.attachmentPath) await ctx.blobStore.delete(record.attachmentPath).catch(() => undefined);
-    ctx.outbox.wake();
-    res.status(202).json({
-      recordId: id,
-      anchorStatus: result.updated.anchorStatus,
-      shreddedAt: result.updated.shreddedAt,
-      deletedKeys: result.deletedKeys,
-      onChain: "PENDING",
-    });
   });
 
   return router;

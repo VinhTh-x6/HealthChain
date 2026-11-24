@@ -26,7 +26,6 @@ export interface OutboxPayloads {
     nonce: string;
     signature: string;
   };
-  SHRED_RECORD: { recordId: string; patientDidHash: string; deadline: string; nonce: string; signature: string };
   LOG_ACCESS: { recordId: string; patientDidHash: string; accessor: string; accessType: number };
 }
 

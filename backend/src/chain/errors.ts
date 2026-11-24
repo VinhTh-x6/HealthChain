@@ -21,11 +21,12 @@ const REVERT_MESSAGES_VI: Record<string, string> = {
   AccessControlUnauthorizedAccount: "Ví không có vai trò cần thiết trên Blockchain.",
   FacilityAlreadyRegistered: "Cơ sở y tế đã được đăng ký trước đó.",
   FacilityNotFound: "Cơ sở y tế chưa được đăng ký trên Blockchain.",
-  FacilityInactive: "Cơ sở y tế đang bị tạm ngưng hoạt động.",
+  FacilityInactive: "Cơ sở y tế đang bị đình chỉ hoạt động.",
   AdminAlreadyAssigned: "Ví quản trị này đã được gán cho một cơ sở y tế khác.",
-  DoctorAlreadyRegistered: "Ví bác sĩ này đã được đăng ký.",
+  DoctorAlreadyRegistered: "Bác sĩ này đang làm việc tại một cơ sở khác — cơ sở đó cần kết thúc làm việc trước.",
+  DoctorLicenseRevoked: "Giấy phép hành nghề của bác sĩ đã bị Sở Y tế thu hồi.",
   DoctorNotFound: "Không tìm thấy bác sĩ trên Blockchain.",
-  DoctorNotActive: "Chứng chỉ hành nghề của bác sĩ không còn hiệu lực.",
+  DoctorNotActive: "Bác sĩ không còn làm việc tại cơ sở (hoặc đã bị thu hồi giấy phép).",
   PatientAlreadyRegistered: "Bệnh nhân đã được đăng ký trên Blockchain.",
   WalletAlreadyBound: "Ví này đã được gắn với một bệnh nhân khác.",
   PatientNotRegistered: "Bệnh nhân chưa được kích hoạt trên Blockchain.",
@@ -38,20 +39,19 @@ const REVERT_MESSAGES_VI: Record<string, string> = {
   RecordNotFound: "Không tìm thấy hồ sơ trên Blockchain.",
   RecordAlreadyAmended: "Hồ sơ đã được đính chính trước đó.",
   RecordPatientMismatch: "Hồ sơ không thuộc bệnh nhân này.",
-  RecordAlreadyShredded: "Hồ sơ đã bị tiêu hủy.",
+  RecordAlreadyShredded: "Hồ sơ đã bị hủy.",
   AmendmentFacilityMismatch: "Chỉ cơ sở tạo hồ sơ mới được đính chính.",
   VersionOverflow: "Vượt quá số phiên bản cho phép.",
   BatchAlreadyAnchored: "Lô Merkle đã được neo trước đó.",
   ConsentNotActive: "Quyền chia sẻ không còn hiệu lực.",
-  EmergencyRequestExists: "Yêu cầu cấp cứu đã tồn tại.",
-  EmergencyRequestNotFound: "Không tìm thấy yêu cầu cấp cứu.",
-  EmergencyRequestExpired: "Yêu cầu cấp cứu đã quá 1 giờ chờ duyệt, vui lòng tạo yêu cầu mới.",
-  EmergencyAlreadyApproved: "Yêu cầu cấp cứu đã được duyệt.",
-  EmergencyNotApproved: "Yêu cầu cấp cứu chưa được duyệt.",
+  EmergencyRequestExists: "Mã ca cấp cứu đã tồn tại.",
+  EmergencyRequestNotFound: "Không tìm thấy ca cấp cứu.",
+  EmergencyAlreadyReviewed: "Ca cấp cứu đã được xác nhận trước đó.",
   EmergencyAlreadyAudited: "Ca cấp cứu đã được hậu kiểm.",
-  SelfApprovalNotAllowed: "Bác sĩ không được tự duyệt yêu cầu cấp cứu của chính mình.",
-  FacilityMismatch: "Bác sĩ duyệt phải cùng cơ sở y tế với bác sĩ yêu cầu.",
-  RateLimitExceeded: "Bác sĩ đã vượt giới hạn 5 lần cấp cứu trong ngày.",
+  SelfReviewNotAllowed: "Không tự xác nhận ca cấp cứu do chính mình mở — ca này do Quản lý bệnh viện hậu kiểm.",
+  FacilityMismatch: "Không cùng cơ sở y tế (bác sĩ hoặc hồ sơ thuộc cơ sở khác).",
+  NotDutyLeader: "Chỉ bác sĩ đang trực lãnh đạo của cơ sở mới được xác nhận ca cấp cứu.",
+  RateLimitExceeded: "Bác sĩ đã mở đủ 5 ca cấp cứu trong ngày — hệ thống tạm chặn để chống lạm dụng.",
   InvalidAccessType: "Loại truy cập không hợp lệ.",
 };
 
@@ -138,8 +138,4 @@ export function decodeChainError(error: unknown, iface: Interface = registryInte
   }
 
   return { kind: "UNKNOWN", reason: null, message: "Lỗi không xác định khi gửi giao dịch Blockchain.", retryable: true, raw };
-}
-
-export function revertMessageVi(reason: string | null): string {
-  return (reason && REVERT_MESSAGES_VI[reason]) ?? "Giao dịch bị Smart Contract từ chối.";
 }

@@ -32,9 +32,9 @@ interface Identity {
 
 /**
  * Event Indexer: đồng bộ sự kiện của HealthChainRegistry vào PostgreSQL để đọc nhanh.
- *  - `AccessLogged`, `ConsentGranted`, `ConsentRevoked`, `RecordShredded`, `EmergencyAccessGranted` → `audit_logs`
+ *  - `AccessLogged`, `ConsentGranted`, `ConsentRevoked`, `RecordShredded`, `EmergencyAccessOpened` → `audit_logs`
  *    (idempotent theo `(txHash, logIndex)`; tên người truy cập/cơ sở tra từ bảng users — không có PHI on-chain).
- *  - Đồng bộ thêm trạng thái consent, ca cấp cứu, lô Merkle, bác sĩ bị thu hồi, cơ sở tạm ngưng.
+ *  - Đồng bộ thêm trạng thái consent, ca cấp cứu, lô Merkle, bác sĩ nghỉ việc / bị thu hồi giấy phép, cơ sở bị đình chỉ.
  *  - Con trỏ block lưu trong `chain_sync_state`, cập nhật CÙNG transaction với dữ liệu → không mất/không trùng sự kiện.
  */
 export class EventIndexer {
@@ -137,7 +137,7 @@ export class EventIndexer {
   private async identities(parsed: ParsedEvent[]): Promise<Map<string, Identity>> {
     const wallets = new Set<string>();
     for (const { event } of parsed) {
-      for (const key of ["accessor", "doctor", "requester", "approver"]) {
+      for (const key of ["accessor", "doctor", "requester", "approver", "shreddedBy"]) {
         try {
           const value = event.args.getValue(key) as unknown;
           if (typeof value === "string") wallets.add(getAddress(value));
@@ -154,6 +154,25 @@ export class EventIndexer {
     return new Map(
       users.map((u) => [u.walletAddress!.toLowerCase(), { name: u.fullName, facilityName: u.facility?.name ?? null, userId: u.id }]),
     );
+  }
+
+  /**
+   * Đồng bộ trạng thái bác sĩ theo trạng thái on-chain HIỆN TẠI (không theo sự kiện cũ): bác sĩ nghỉ việc ở viện A rồi
+   * được viện B tiếp nhận thì sự kiện `DoctorEmploymentEnded` cũ không được khóa nhầm tài khoản đang làm việc.
+   */
+  private async syncDoctorStatus(tx: Prisma.TransactionClient, wallet: string): Promise<void> {
+    const user = await tx.user.findUnique({ where: { walletAddress: wallet }, select: { id: true } });
+    if (!user) return;
+    const registry = this.deps.chain.registry;
+    const [doctor, licenseRevoked] = await Promise.all([
+      registry.getFunction("doctors").staticCall(wallet) as Promise<{ active: boolean }>,
+      registry.getFunction("isLicenseRevoked").staticCall(wallet) as Promise<boolean>,
+    ]);
+    if (doctor.active) return;
+    await tx.user.update({ where: { id: user.id }, data: { isActive: false, ...(licenseRevoked ? { licenseRevoked: true } : {}) } });
+    await tx.facility.updateMany({ where: { dutyLeaderId: user.id }, data: { dutyLeaderId: null } });
+    await tx.consent.updateMany({ where: { doctorId: user.id, revoked: false }, data: { revoked: true, revokedAt: new Date() } });
+    await tx.wrappedKey.deleteMany({ where: { recipientUserId: user.id, keyType: "SHARED" } });
   }
 
   private async handle(
@@ -217,33 +236,50 @@ export class EventIndexer {
         return audit({ recordId: null, patientDidHash: did, accessor: doctor, accessType: "CONSENT_REVOKED" });
       }
       case "RecordShredded": {
+        // Quản lý bệnh viện lưu trữ tiêu hủy (Luật KCB 2023) — sự kiện không mang patientDidHash, tra từ hồ sơ off-chain.
         const recordId = arg<string>("recordId").toLowerCase();
-        const did = arg<string>("patientDidHash").toLowerCase();
+        const shreddedBy = getAddress(arg<string>("shreddedBy"));
         await tx.healthRecord.updateMany({ where: { id: recordId, shredTxHash: null }, data: { shredTxHash: txHash } });
-        const owner = await tx.user.findUnique({ where: { patientDidHash: did }, select: { walletAddress: true } });
-        return audit({
-          recordId,
-          patientDidHash: did,
-          accessor: owner?.walletAddress ?? "0x0000000000000000000000000000000000000000",
-          accessType: "SHREDDED",
+        const record = await tx.healthRecord.findUnique({
+          where: { id: recordId },
+          select: { patient: { select: { patientDidHash: true } } },
         });
+        const did = record?.patient.patientDidHash;
+        if (!did) return false;
+        return audit({ recordId, patientDidHash: did, accessor: shreddedBy, accessType: "SHREDDED" });
       }
-      case "EmergencyAccessGranted": {
+      case "EmergencyAccessOpened": {
+        // Bác sĩ cấp cứu mở Gói sinh tồn — quyền 2 giờ có hiệu lực ngay trong giao dịch này.
         const requestId = arg<string>("requestId").toLowerCase();
         const did = arg<string>("patientDidHash").toLowerCase();
         const requester = getAddress(arg<string>("requester"));
-        const approver = identities.get(arg<string>("approver").toLowerCase());
         await tx.emergencyRequest.updateMany({
-          where: { id: requestId, status: "PENDING" },
-          data: {
-            status: "APPROVED",
-            approvedAt: blockTime,
-            expiresAt: new Date(Number(arg<bigint>("expiresAt")) * 1000),
-            approveTxHash: txHash,
-            ...(approver ? { approverDoctorId: approver.userId } : {}),
-          },
+          where: { id: requestId, txHash: null },
+          data: { txHash, expiresAt: new Date(Number(arg<bigint>("expiresAt")) * 1000) },
         });
         return audit({ recordId: null, patientDidHash: did, accessor: requester, accessType: "EMERGENCY" });
+      }
+      case "EmergencyAccessReviewed": {
+        // Trực lãnh đạo xác nhận sau; "không xác nhận" đóng quyền xem ngay (khớp hợp đồng).
+        const requestId = arg<string>("requestId").toLowerCase();
+        const confirmed = arg<boolean>("confirmed");
+        const reviewer = identities.get(arg<string>("reviewer").toLowerCase());
+        await tx.emergencyRequest.updateMany({
+          where: { id: requestId, reviewStatus: "PENDING" },
+          data: {
+            reviewStatus: confirmed ? "CONFIRMED" : "REJECTED",
+            reviewedAt: blockTime,
+            reviewTxHash: txHash,
+            ...(reviewer ? { reviewerDoctorId: reviewer.userId } : {}),
+          },
+        });
+        if (!confirmed) {
+          await tx.emergencyRequest.updateMany({
+            where: { id: requestId, expiresAt: { gt: blockTime } },
+            data: { expiresAt: blockTime },
+          });
+        }
+        return false;
       }
       case "MerkleBatchAnchored": {
         await tx.merkleBatch.updateMany({
@@ -252,13 +288,9 @@ export class EventIndexer {
         });
         return false;
       }
+      case "DoctorEmploymentEnded":
       case "DoctorRevoked": {
-        const doctor = getAddress(arg<string>("doctor"));
-        const user = await tx.user.findUnique({ where: { walletAddress: doctor }, select: { id: true } });
-        if (user) {
-          await tx.user.update({ where: { id: user.id }, data: { isActive: false } });
-          await tx.wrappedKey.deleteMany({ where: { recipientUserId: user.id, keyType: "SHARED" } });
-        }
+        await this.syncDoctorStatus(tx, getAddress(arg<string>("doctor")));
         return false;
       }
       case "FacilityStatusChanged": {

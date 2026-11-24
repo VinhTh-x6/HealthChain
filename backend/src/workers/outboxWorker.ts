@@ -74,7 +74,7 @@ const toJob = (r: RawJobRow): ClaimedJob => ({
 /**
  * Outbox Worker — người gửi giao dịch Relayer duy nhất:
  *  1. Gom các hồ sơ `PENDING_ANCHOR` thành Merkle Tree → `anchorMerkleBatch` (đủ `batchSize` hoặc quá `batchMaxWaitMs`).
- *  2. Xử lý tuần tự FIFO các job đơn: REGISTER_PATIENT, GRANT/REVOKE_CONSENT, SHRED_RECORD, LOG_ACCESS
+ *  2. Xử lý tuần tự FIFO các job đơn: REGISTER_PATIENT, GRANT/REVOKE_CONSENT, LOG_ACCESS
  *     (giữ đúng thứ tự nonce EIP-712 của từng bệnh nhân).
  *  3. Lỗi mạng/nonce/timeout → retry exponential backoff; lỗi nghiệp vụ → FAILED.
  *  4. Phục hồi sau crash: job PROCESSING quá hạn khóa, lô SUBMITTING được đối chiếu với trạng thái on-chain.
@@ -531,18 +531,6 @@ export class OutboxWorker {
         await this.applySuccess(job, sent.hash);
         return sent.hash;
       }
-      case "SHRED_RECORD": {
-        const p = job.payload as OutboxPayloads["SHRED_RECORD"];
-        if (await reader.isShredded(p.recordId)) {
-          await this.applySuccess(job, null);
-          return null;
-        }
-        const sent = await sender.send("markRecordShredded", [p.recordId, p.patientDidHash, BigInt(p.deadline), p.signature], {
-          onBroadcast,
-        });
-        await this.applySuccess(job, sent.hash);
-        return sent.hash;
-      }
       case "LOG_ACCESS": {
         const p = job.payload as OutboxPayloads["LOG_ACCESS"];
         const sent = await sender.send("logAccess", [p.recordId, p.patientDidHash, p.accessor, p.accessType], { onBroadcast });
@@ -569,11 +557,6 @@ export class OutboxWorker {
       case "REVOKE_CONSENT": {
         const p = job.payload as OutboxPayloads["REVOKE_CONSENT"];
         await this.prisma.consent.update({ where: { id: p.consentId }, data: { revokeTxHash: txHash } });
-        return;
-      }
-      case "SHRED_RECORD": {
-        const p = job.payload as OutboxPayloads["SHRED_RECORD"];
-        if (txHash) await this.prisma.healthRecord.update({ where: { id: p.recordId }, data: { shredTxHash: txHash } });
         return;
       }
       default:
@@ -636,13 +619,5 @@ export class OutboxWorker {
     const now = new Date();
     // Consent hết hạn → hủy ngay khóa chia sẻ (SPEC §3.2 bước 5).
     await this.prisma.wrappedKey.deleteMany({ where: { keyType: "SHARED", expiresAt: { lt: now } } });
-    await this.prisma.emergencyRequest.updateMany({
-      where: { status: "APPROVED", expiresAt: { lt: now } },
-      data: { status: "EXPIRED" },
-    });
-    await this.prisma.emergencyRequest.updateMany({
-      where: { status: "PENDING", createdAt: { lt: new Date(now.getTime() - 60 * 60_000) } },
-      data: { status: "EXPIRED" },
-    });
   }
 }

@@ -20,4 +20,5 @@ export const forbidden = (message = "Bạn không có quyền thực hiện thao
 export const notFound = (message = "Không tìm thấy dữ liệu.", code = "NOT_FOUND") => new HttpError(404, code, message);
 export const conflict = (message: string, code = "CONFLICT", details?: unknown) =>
   new HttpError(409, code, message, details);
+export const gone = (message: string, code = "GONE") => new HttpError(410, code, message);
 export const unavailable = (message: string, code = "SERVICE_UNAVAILABLE") => new HttpError(503, code, message);

@@ -8,6 +8,7 @@ import { notFound } from "../lib/httpError";
 import { UuidSchema } from "../lib/hex";
 import { hmacCccd } from "../lib/serverCrypto";
 import { publicUserDto } from "../services/dto";
+import { toDateOnly } from "../services/schemas";
 
 export function directoryRouter(ctx: AppContext): Router {
   const router = Router();
@@ -24,9 +25,20 @@ export function directoryRouter(ctx: AppContext): Router {
     res.json({ items: doctors.map(publicUserDto) });
   });
 
-  const patientDto = (p: { id: string; fullName: string; patientDidHash: string | null; rsaPublicKey: string | null; walletAddress: string | null; onChainStatus: string | null }) => ({
+  const patientDto = (p: {
+    id: string;
+    fullName: string;
+    birthDate: Date | null;
+    gender: string | null;
+    patientDidHash: string | null;
+    rsaPublicKey: string | null;
+    walletAddress: string | null;
+    onChainStatus: string | null;
+  }) => ({
     id: p.id,
     fullName: p.fullName,
+    birthDate: toDateOnly(p.birthDate),
+    gender: p.gender,
     patientDidHash: p.patientDidHash,
     rsaPublicKey: p.rsaPublicKey,
     walletAddress: p.walletAddress,

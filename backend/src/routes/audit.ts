@@ -1,7 +1,7 @@
 import { Router } from "express";
 import type { AppContext } from "../context";
 import { authOf, requireAuth, requireRole } from "../middleware/auth";
-import { effectiveEmergencyStatus } from "./emergency";
+import { emergencyAccessActive } from "./emergency";
 
 export function auditRouter(ctx: AppContext): Router {
   const router = Router();
@@ -24,16 +24,18 @@ export function auditRouter(ctx: AppContext): Router {
       select: { id: true, categoryBitmask: true, fhirResourceType: true, version: true },
     });
     const recordMap = new Map(records.map((r) => [r.id, r]));
+    // Bệnh nhân được báo NGAY khi Gói sinh tồn bị mở (không chờ trực lãnh đạo xác nhận).
     const emergencies = await ctx.prisma.emergencyRequest.findMany({
-      where: { patientId: me.id, approvedAt: { not: null } },
+      where: { patientId: me.id, txHash: { not: null } },
       include: {
         facility: { select: { name: true } },
         requester: { select: { fullName: true } },
-        approver: { select: { fullName: true } },
+        reviewer: { select: { fullName: true } },
       },
-      orderBy: { approvedAt: "desc" },
+      orderBy: { createdAt: "desc" },
       take: 50,
     });
+    const now = Date.now();
     res.json({
       items: logs.map((l) => ({
         id: l.id,
@@ -46,12 +48,14 @@ export function auditRouter(ctx: AppContext): Router {
       })),
       emergencyAlerts: emergencies.map((e) => ({
         id: e.id,
-        status: effectiveEmergencyStatus(e),
+        accessActive: emergencyAccessActive(e, now),
+        reviewStatus: e.reviewStatus,
         reason: e.reason,
         facilityName: e.facility.name,
         requesterName: e.requester.fullName,
-        approverName: e.approver?.fullName ?? null,
-        approvedAt: e.approvedAt,
+        reviewerName: e.reviewer?.fullName ?? null,
+        openedAt: e.createdAt,
+        reviewedAt: e.reviewedAt,
         expiresAt: e.expiresAt,
         audited: e.audited,
       })),

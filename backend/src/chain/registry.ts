@@ -76,11 +76,12 @@ export interface OnChainEmergencyRequest {
   patientDidHash: string;
   facilityCode: string;
   requester: string;
-  approver: string;
+  reviewer: string;
   requestedAt: number;
-  approvedAt: number;
+  reviewedAt: number;
   expiresAt: number;
-  approved: boolean;
+  reviewed: boolean;
+  confirmed: boolean;
   audited: boolean;
 }
 
@@ -113,6 +114,11 @@ export class RegistryReader {
     return this.call<boolean>("isShredded", recordId);
   }
 
+  /** Ví bác sĩ đang trực lãnh đạo của cơ sở (`ZeroAddress` nếu chưa phân công). */
+  dutyLeader(facilityCode: string): Promise<string> {
+    return this.call<string>("dutyLeader", facilityCode);
+  }
+
   async merkleBatch(batchId: bigint): Promise<OnChainMerkleBatch> {
     const b = await this.call<{ merkleRoot: string; recordCount: bigint; anchoredAt: bigint; submitter: string }>(
       "merkleBatches",
@@ -140,22 +146,24 @@ export class RegistryReader {
       patientDidHash: string;
       facilityCode: string;
       requester: string;
-      approver: string;
+      reviewer: string;
       requestedAt: bigint;
-      approvedAt: bigint;
+      reviewedAt: bigint;
       expiresAt: bigint;
-      approved: boolean;
+      reviewed: boolean;
+      confirmed: boolean;
       audited: boolean;
     }>("emergencyRequests", requestId);
     return {
       patientDidHash: r.patientDidHash.toLowerCase(),
       facilityCode: r.facilityCode,
       requester: r.requester,
-      approver: r.approver,
+      reviewer: r.reviewer,
       requestedAt: Number(r.requestedAt),
-      approvedAt: Number(r.approvedAt),
+      reviewedAt: Number(r.reviewedAt),
       expiresAt: Number(r.expiresAt),
-      approved: r.approved,
+      reviewed: r.reviewed,
+      confirmed: r.confirmed,
       audited: r.audited,
     };
   }

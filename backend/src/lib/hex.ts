@@ -1,12 +1,5 @@
 import { getAddress, hexlify, isAddress, randomBytes } from "ethers";
-import { isBytes32Hex } from "@healthchain/shared/crypto";
 import { z } from "zod";
-
-/** bytes32 hex luôn lưu chữ thường để so khớp ổn định giữa DB, Merkle và on-chain. */
-export function normalizeBytes32(value: string): string {
-  if (!isBytes32Hex(value)) throw new Error("Giá trị phải là hex 32 byte");
-  return value.toLowerCase();
-}
 
 export function randomBytes32(): string {
   return hexlify(randomBytes(32));

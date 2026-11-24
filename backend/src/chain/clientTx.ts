@@ -14,18 +14,23 @@ import { decodeChainError } from "./errors";
 import type { ChainContext } from "./registry";
 
 /**
- * Giao dịch do CLIENT tự ký bằng ví cục bộ (Admin / QTV cơ sở / Bác sĩ) — backend KHÔNG giữ khóa của họ.
+ * Giao dịch do CLIENT tự ký bằng ví cục bộ (Sở Y tế / Quản lý bệnh viện / Bác sĩ) — backend KHÔNG giữ khóa của họ.
  * Luồng: `POST /api/tx/prepare` (điền nonce/gas/chainId) → client ký → endpoint nghiệp vụ nhận `signedTx`
  * → `verifyAndBroadcast` kiểm tra người gửi, hợp đồng đích, hàm & tham số rồi mới phát lên mạng.
  */
 export const CLIENT_TX_METHODS = {
   registerFacility: ["ADMIN"],
   setFacilityStatus: ["ADMIN"],
-  registerDoctor: ["ADMIN", "FACILITY_ADMIN"],
-  revokeDoctor: ["ADMIN", "FACILITY_ADMIN"],
-  markEmergencyAudited: ["ADMIN", "FACILITY_ADMIN"],
-  requestEmergencyAccess: ["DOCTOR"],
-  approveEmergencyAccess: ["DOCTOR"],
+  // Sở Y tế thu hồi giấy phép hành nghề (Luật KCB 2023 Đ28); tiếp nhận / kết thúc làm việc là việc của bệnh viện.
+  revokeDoctor: ["ADMIN"],
+  registerDoctor: ["FACILITY_ADMIN"],
+  endDoctorEmployment: ["FACILITY_ADMIN"],
+  // Hậu kiểm ca cấp cứu & tiêu hủy hồ sơ là việc của cơ sở lưu trữ (Quản lý bệnh viện), Sở chỉ thanh tra.
+  markEmergencyAudited: ["FACILITY_ADMIN"],
+  setDutyLeader: ["FACILITY_ADMIN"],
+  shredRecord: ["FACILITY_ADMIN"],
+  openEmergencyAccess: ["DOCTOR"],
+  reviewEmergencyAccess: ["DOCTOR"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type ClientTxMethod = keyof typeof CLIENT_TX_METHODS;

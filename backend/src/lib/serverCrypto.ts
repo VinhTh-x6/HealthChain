@@ -1,6 +1,11 @@
 import crypto from "node:crypto";
 import { getBytes } from "ethers";
 
+/** Băm bằng chứng mã QR khôi phục — máy chủ chỉ lưu băm (lộ CSDL cũng không dùng được để đặt lại mật khẩu). */
+export function hashRecoveryProof(proof: string): string {
+  return crypto.createHash("sha256").update(proof, "utf8").digest("hex");
+}
+
 /**
  * Mật mã PHÍA SERVER — chỉ dùng cho:
  *  - HMAC số CCCD (tra cứu bệnh nhân tại quầy, không lưu CCCD rõ),

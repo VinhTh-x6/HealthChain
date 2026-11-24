@@ -1,4 +1,5 @@
 import type { Consent, Facility, User } from "../generated/prisma/client";
+import { toDateOnly } from "./schemas";
 
 type UserWithFacility = User & { facility?: Pick<Facility, "id" | "name" | "facilityCode"> | null };
 
@@ -9,6 +10,8 @@ export function selfUserDto(user: UserWithFacility) {
     email: user.email,
     role: user.role,
     fullName: user.fullName,
+    birthDate: toDateOnly(user.birthDate),
+    gender: user.gender,
     facility: user.facility ? { id: user.facility.id, name: user.facility.name, code: user.facility.facilityCode } : null,
     walletAddress: user.walletAddress,
     patientDidHash: user.patientDidHash,

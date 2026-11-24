@@ -13,8 +13,8 @@ type Db = PrismaClient | Prisma.TransactionClient;
  * Mỗi loại được niêm phong AES-256-GCM bằng khóa RIÊNG (AAD gắn patientId + shareType → không hoán đổi được).
  *
  * ⚠ HẠN CHẾ DEMO: hai nút cấp cứu đang chạy chung tiến trình backend nên về lý thuyết tiến trình này có thể
- *   ghép được 2/3 mảnh. Production phải tách 2 nút ra máy chủ/HSM độc lập, mỗi nút tự kiểm tra trạng thái
- *   `EmergencyAccessGranted` on-chain trước khi nhả mảnh.
+ *   ghép được 2/3 mảnh. Production phải tách 2 nút ra máy chủ/HSM độc lập, mỗi nút tự kiểm tra
+ *   `hasAccess(..., EMERGENCY_SUMMARY)` on-chain trước khi nhả mảnh.
  */
 export class CustodyService {
   constructor(

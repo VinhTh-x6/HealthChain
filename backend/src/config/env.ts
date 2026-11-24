@@ -69,6 +69,10 @@ const EnvSchema = z.object({
   INDEXER_CONFIRMATIONS: intFromEnv(0),
   INDEXER_BLOCK_RANGE: intFromEnv(2000, 1),
 
+  /** Rate limit (cửa sổ 15 phút / IP). Mặc định 20 lần đăng nhập, 5 lần lấy mảnh lưu ký; NODE_ENV=test → không giới hạn. */
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).optional(),
+  CUSTODY_RATE_LIMIT_MAX: z.coerce.number().int().min(1).optional(),
+
   DEMO_MODE: boolish.default(false),
   RUN_WORKERS: boolish.default(true),
 });
@@ -108,6 +112,8 @@ export interface AppConfig {
     singleJobsPerRun: number;
   };
   indexer: { pollIntervalMs: number; confirmations: number; blockRange: number };
+  /** Số lần tối đa / 15 phút / IP cho các endpoint nhạy cảm. */
+  rateLimit: { loginMax: number; custodyMax: number };
   demoMode: boolean;
   runWorkers: boolean;
   warnings: string[];
@@ -215,6 +221,10 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       pollIntervalMs: env.INDEXER_POLL_INTERVAL_MS,
       confirmations: env.INDEXER_CONFIRMATIONS,
       blockRange: env.INDEXER_BLOCK_RANGE,
+    },
+    rateLimit: {
+      loginMax: env.AUTH_RATE_LIMIT_MAX ?? (env.NODE_ENV === "test" ? 10_000 : 20),
+      custodyMax: env.CUSTODY_RATE_LIMIT_MAX ?? (env.NODE_ENV === "test" ? 10_000 : 5),
     },
     demoMode: env.DEMO_MODE,
     runWorkers: env.RUN_WORKERS,

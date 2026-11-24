@@ -2,10 +2,8 @@ import { verifyTypedData, type TypedDataField } from "ethers";
 import {
   GRANT_CONSENT_TYPES,
   REVOKE_CONSENT_TYPES,
-  SHRED_RECORD_TYPES,
   type GrantConsentMessage,
   type RevokeConsentMessage,
-  type ShredRecordMessage,
 } from "@healthchain/shared/constants";
 import type { Prisma, PrismaClient } from "../generated/prisma/client";
 import { badRequest, conflict, forbidden } from "../lib/httpError";
@@ -15,7 +13,7 @@ import { eip712Domain, type ChainContext, type RegistryReader } from "./registry
 type Db = PrismaClient | Prisma.TransactionClient;
 
 /** Các job Outbox mang chữ ký EIP-712 của bệnh nhân (tiêu thụ nonce on-chain theo thứ tự FIFO). */
-export const SIGNED_JOB_TYPES = ["GRANT_CONSENT", "REVOKE_CONSENT", "SHRED_RECORD"] as const;
+export const SIGNED_JOB_TYPES = ["GRANT_CONSENT", "REVOKE_CONSENT"] as const;
 
 export function recoverTypedSigner(
   chain: ChainContext,
@@ -61,7 +59,7 @@ export async function assertPatientSignature(params: {
   patientWallet: string;
   patientDidHash: string;
   types: Record<string, TypedDataField[]>;
-  message: GrantConsentMessage | RevokeConsentMessage | ShredRecordMessage;
+  message: GrantConsentMessage | RevokeConsentMessage;
   signature: string;
 }): Promise<void> {
   const { db, chain, reader, patientWallet, patientDidHash, types, message, signature } = params;
@@ -96,4 +94,4 @@ export async function assertPatientSignature(params: {
   }
 }
 
-export { GRANT_CONSENT_TYPES, REVOKE_CONSENT_TYPES, SHRED_RECORD_TYPES };
+export { GRANT_CONSENT_TYPES, REVOKE_CONSENT_TYPES };

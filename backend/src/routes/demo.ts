@@ -1,4 +1,6 @@
 import { randomBytes } from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
 import { Router } from "express";
 import { z } from "zod";
 import type { AppContext } from "../context";
@@ -10,6 +12,9 @@ import { createLogger } from "../lib/logger";
 import { MAX_RECORD_CIPHERTEXT_BYTES } from "../services/schemas";
 
 const log = createLogger("demo");
+
+/** Tệp do `prisma db seed` ghi (dữ liệu giả lập). `src/routes` và `dist/routes` đều cách gốc backend 2 cấp. */
+const DEMO_SECRETS_FILE = path.resolve(__dirname, "../../prisma/demo-output/demo-secrets.json");
 
 const TamperBody = z.strictObject({
   /**
@@ -34,7 +39,7 @@ export function demoRouter(ctx: AppContext): Router {
     const body = parseBody(req, TamperBody);
     const record = await ctx.prisma.healthRecord.findUnique({ where: { id } });
     if (!record) throw notFound("Không tìm thấy hồ sơ.");
-    if (record.anchorStatus === "SHREDDED" || !record.ciphertext) throw conflict("Hồ sơ đã bị tiêu hủy.", "RECORD_SHREDDED");
+    if (record.anchorStatus === "SHREDDED" || !record.ciphertext) throw conflict("Hồ sơ đã bị hủy.", "RECORD_SHREDDED");
 
     let data: { ciphertext: string; iv?: string; dataHash: string };
     if (body.mode === "replace") {
@@ -60,6 +65,27 @@ export function demoRouter(ctx: AppContext): Router {
       after: { dataHash: data.dataHash },
       message: "Đã giả lập sửa lén dữ liệu trong cơ sở dữ liệu. Hãy bấm kiểm chứng để thấy hệ thống phát hiện giả mạo.",
     });
+  });
+  /**
+   * Mã QR khôi phục (Share 1) của bệnh nhân demo — thay cho việc quét mã in trên giấy khi thuyết trình
+   * luồng "Quên mật khẩu". Chỉ trả cho đúng email bệnh nhân demo; mảnh còn lại vẫn do dịch vụ lưu ký
+   * nhả qua `/auth/recover-password` như thật. Không tồn tại khi DEMO_MODE tắt.
+   */
+  router.get("/demo/recovery-share", async (req, res) => {
+    const email = typeof req.query.email === "string" ? req.query.email.trim().toLowerCase() : "";
+    let secrets: { users?: Record<string, { email?: string; role?: string }>; patient?: { masterKeyShares?: { share1?: string } } };
+    try {
+      secrets = JSON.parse(await fs.readFile(DEMO_SECRETS_FILE, "utf8")) as typeof secrets;
+    } catch {
+      throw notFound("Chưa có mã khôi phục mẫu. Hãy khởi động lại bản demo.", "DEMO_SHARE_NOT_FOUND");
+    }
+    const patient = Object.values(secrets.users ?? {}).find((u) => u.role === "PATIENT");
+    const share = secrets.patient?.masterKeyShares?.share1;
+    if (!share || !patient?.email || patient.email.toLowerCase() !== email) {
+      throw notFound("Email này không phải bệnh nhân demo nên không có mã khôi phục mẫu.", "DEMO_SHARE_NOT_FOUND");
+    }
+    log.warn("DEMO: đã cấp mã khôi phục mẫu của bệnh nhân demo");
+    res.json({ share });
   });
   return router;
 }
