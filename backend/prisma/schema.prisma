@@ -9,10 +9,10 @@
 // =============================================================================
 
 generator client {
-  provider     = "prisma-client"
-  output       = "../src/generated/prisma"
-  moduleFormat = "cjs"
-  runtime      = "nodejs"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "cjs"
+  runtime             = "nodejs"
   importFileExtension = ""
 }
 
@@ -25,6 +25,13 @@ enum UserRole {
   FACILITY_ADMIN
   DOCTOR
   PATIENT
+}
+
+/// Giới tính hành chính (khớp FHIR `Patient.gender`: male | female | other).
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
 }
 
 enum AnchorStatus {
@@ -46,21 +53,21 @@ enum ShareType {
   EMERGENCY_NODE_2
 }
 
-enum EmergencyStatus {
+/// Break-Glass mở ngay; trực lãnh đạo xác nhận SAU. Hiệu lực quyền xem tính theo `expiresAt`.
+enum EmergencyReviewStatus {
   PENDING
-  APPROVED
-  EXPIRED
+  CONFIRMED
+  REJECTED
 }
 
-/// 4 loại theo SPEC + REGISTER_PATIENT / SHRED_RECORD để MỌI giao dịch Relayer đi qua một hàng đợi duy nhất
-/// (nonce tuần tự, retry thống nhất).
+/// 4 loại theo SPEC + REGISTER_PATIENT để MỌI giao dịch Relayer đi qua một hàng đợi duy nhất
+/// (nonce tuần tự, retry thống nhất). Tiêu hủy hồ sơ do Quản lý bệnh viện tự ký (client-signed tx), không qua Relayer.
 enum OutboxJobType {
   ANCHOR_RECORD
   GRANT_CONSENT
   REVOKE_CONSENT
   LOG_ACCESS
   REGISTER_PATIENT
-  SHRED_RECORD
 }
 
 enum OutboxStatus {
@@ -90,13 +97,17 @@ enum AccessType {
   CONSENT_REVOKED
 }
 
-/// 1. Tài khoản người dùng (Sở Y tế, QTV cơ sở, Bác sĩ, Bệnh nhân).
+/// 1. Tài khoản người dùng (Sở Y tế, Quản lý bệnh viện, Bác sĩ, Bệnh nhân).
 model User {
   id                 String         @id @default(uuid()) @db.Uuid
   email              String         @unique
   passwordHash       String         @map("password_hash")
   role               UserRole
   fullName           String         @map("full_name")
+  /// Bệnh nhân: ngày sinh & giới tính — cần để đọc đúng kết quả xét nghiệm (khoảng tham chiếu theo tuổi, giới)
+  /// và khớp thông tin hành chính của Sổ sức khỏe điện tử. Không phải PHI lâm sàng, không đưa lên chuỗi.
+  birthDate          DateTime?      @map("birth_date") @db.Date
+  gender             Gender?
   cccdHash           String?        @unique @map("cccd_hash")
   patientDidHash     String?        @unique @map("patient_did_hash")
   walletAddress      String?        @unique @map("wallet_address")
@@ -104,23 +115,33 @@ model User {
   rsaPublicKey       String?        @map("rsa_public_key") @db.Text
   /// Khóa bí mật RSA + ECDSA đã mã hóa bởi Master Key phía client (backend không giải mã được).
   encryptedKeyBundle Json?          @map("encrypted_key_bundle")
+  /// Bệnh nhân: SHA-256 của "bằng chứng" suy từ mã QR khôi phục (Share 1) — cho phép đặt lại mật khẩu
+  /// bằng mã QR mà máy chủ không bao giờ thấy chính mảnh khóa.
+  recoveryProofHash  String?        @map("recovery_proof_hash")
   facilityId         String?        @map("facility_id") @db.Uuid
   isActive           Boolean        @default(true) @map("is_active")
+  /// Bác sĩ: Sở Y tế đã thu hồi giấy phép hành nghề (vĩnh viễn, khớp `isLicenseRevoked` on-chain). Khác với
+  /// `isActive = false` do bệnh viện kết thúc làm việc — trường hợp đó cơ sở khác vẫn tiếp nhận lại được.
+  licenseRevoked     Boolean        @default(false) @map("license_revoked")
   /// Trạng thái đăng ký on-chain (bệnh nhân: `registerPatient`; bác sĩ: `registerDoctor`).
   onChainStatus      ChainTxStatus? @map("on_chain_status")
   createdAt          DateTime       @default(now()) @map("created_at")
 
   facility             Facility?          @relation("FacilityMembers", fields: [facilityId], references: [id])
   administeredFacility Facility?          @relation("FacilityAdmin")
+  /// Cơ sở mà bác sĩ này đang được phân công trực lãnh đạo (Luật KCB 2023 — người duyệt ca cấp cứu).
+  dutyLeaderOf         Facility?          @relation("FacilityDutyLeader")
+  shreddedRecords      HealthRecord[]     @relation("ShreddedRecords")
   patientRecords       HealthRecord[]     @relation("PatientRecords")
   createdRecords       HealthRecord[]     @relation("CreatedRecords")
   wrappedKeys          WrappedKey[]
+  facilityKeyGrants    FacilityKeyGrant[] @relation("FacilityKeyGrantee")
   recoveryShares       KeyRecoveryShare[]
   patientConsents      Consent[]          @relation("PatientConsents")
   doctorConsents       Consent[]          @relation("DoctorConsents")
   emergencyAsPatient   EmergencyRequest[] @relation("EmergencyPatient")
   emergencyAsRequester EmergencyRequest[] @relation("EmergencyRequester")
-  emergencyAsApprover  EmergencyRequest[] @relation("EmergencyApprover")
+  emergencyAsReviewer  EmergencyRequest[] @relation("EmergencyReviewer")
 
   @@index([role])
   @@index([facilityId])
@@ -135,14 +156,21 @@ model Facility {
   name         String
   address      String?
   adminUserId  String?  @unique @map("admin_user_id") @db.Uuid
+  /// Bác sĩ trực lãnh đạo hiện tại (Quản lý bệnh viện phân công; khớp `dutyLeader(facilityCode)` on-chain).
+  dutyLeaderId String?  @unique @map("duty_leader_id") @db.Uuid
   isActive     Boolean  @default(true) @map("is_active")
   txHash       String?  @map("tx_hash")
+  /// Khóa công khai RSA-OAEP của cơ sở lưu trữ (SPKI DER, base64). Mọi hồ sơ lập tại cơ sở được bọc DEK thêm
+  /// một bản bằng khóa này để cơ sở (bác sĩ ĐANG làm việc) đọc được hồ sơ mình lưu trữ — Luật KCB 2023.
+  rsaPublicKey String?  @map("rsa_public_key") @db.Text
   createdAt    DateTime @default(now()) @map("created_at")
 
   adminUser         User?              @relation("FacilityAdmin", fields: [adminUserId], references: [id])
+  dutyLeader        User?              @relation("FacilityDutyLeader", fields: [dutyLeaderId], references: [id])
   members           User[]             @relation("FacilityMembers")
   records           HealthRecord[]
   emergencyRequests EmergencyRequest[]
+  keyGrants         FacilityKeyGrant[]
 
   @@map("facilities")
 }
@@ -163,6 +191,8 @@ model HealthRecord {
   amendmentReason    String?      @map("amendment_reason")
   ciphertext         String?      @db.Text
   iv                 String?
+  /// DEK bọc RSA-OAEP bằng khóa công khai của cơ sở lưu trữ (`facilities.rsa_public_key`). Null sau Crypto-Shredding.
+  facilityWrappedDek String?      @map("facility_wrapped_dek") @db.Text
   attachmentPath     String?      @map("attachment_path")
   dataHash           String       @map("data_hash")
   doctorSignature    String       @map("doctor_signature")
@@ -172,10 +202,16 @@ model HealthRecord {
   txHash             String?      @map("tx_hash")
   shreddedAt         DateTime?    @map("shredded_at")
   shredTxHash        String?      @map("shred_tx_hash")
+  /// Lý do tiêu hủy hợp pháp (mã trong `SHRED_REASONS` của shared) + người thực hiện (Quản lý bệnh viện lưu trữ).
+  shredReason        String?      @map("shred_reason")
+  /// Căn cứ kèm theo (số quyết định / biên bản tiêu hủy) — keccak256(lý do|căn cứ) được ghi on-chain.
+  shredNote          String?      @map("shred_note") @db.Text
+  shreddedById       String?      @map("shredded_by_id") @db.Uuid
   createdAt          DateTime     @default(now()) @map("created_at")
 
   patient        User          @relation("PatientRecords", fields: [patientId], references: [id])
   creatorDoctor  User          @relation("CreatedRecords", fields: [creatorDoctorId], references: [id])
+  shreddedBy     User?         @relation("ShreddedRecords", fields: [shreddedById], references: [id])
   facility       Facility      @relation(fields: [facilityId], references: [id])
   previousRecord HealthRecord? @relation("RecordVersions", fields: [previousRecordId], references: [id])
   nextRecord     HealthRecord? @relation("RecordVersions")
@@ -207,6 +243,26 @@ model WrappedKey {
   @@index([recipientUserId])
   @@index([consentId])
   @@map("wrapped_keys")
+}
+
+/// 4b. Khóa bí mật của cơ sở, giao cho từng thành viên (Quản lý bệnh viện + bác sĩ đang làm việc):
+/// AES-256-GCM(K, PKCS#8 khóa cơ sở) + K bọc RSA-OAEP bằng khóa công khai của thành viên. Máy chủ không mở được.
+/// Xóa ngay khi bác sĩ kết thúc làm việc / bị thu hồi giấy phép.
+model FacilityKeyGrant {
+  id         String   @id @default(uuid()) @db.Uuid
+  facilityId String   @map("facility_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  wrappedKey String   @map("wrapped_key") @db.Text
+  iv         String
+  ciphertext String   @db.Text
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  facility Facility @relation(fields: [facilityId], references: [id])
+  user     User     @relation("FacilityKeyGrantee", fields: [userId], references: [id])
+
+  @@unique([facilityId, userId])
+  @@index([userId])
+  @@map("facility_key_grants")
 }
 
 /// 5. Mảnh Shamir lưu ký (Share 3 Master Key, E-Share 1/2 Gói sinh tồn) — mã hóa bằng khóa riêng của từng nút.
@@ -253,29 +309,33 @@ model EmergencyRequest {
   id                String          @id
   patientId         String          @map("patient_id") @db.Uuid
   facilityId        String          @map("facility_id") @db.Uuid
-  requesterDoctorId String          @map("requester_doctor_id") @db.Uuid
-  approverDoctorId  String?         @map("approver_doctor_id") @db.Uuid
+  requesterDoctorId String                @map("requester_doctor_id") @db.Uuid
+  reviewerDoctorId  String?               @map("reviewer_doctor_id") @db.Uuid
+  /// Mã lý do chọn nhanh (`EMERGENCY_REASONS` của shared).
+  reasonCode        String                @map("reason_code")
   /// Lý do dạng rõ CHỈ lưu off-chain; on-chain chỉ có `reasonHash = keccak256(reason)`.
-  reason            String          @db.Text
-  reasonHash        String          @map("reason_hash")
-  status            EmergencyStatus @default(PENDING)
-  approvedAt        DateTime?       @map("approved_at")
-  expiresAt         DateTime?       @map("expires_at")
-  audited           Boolean         @default(false)
-  auditNote         String?         @map("audit_note") @db.Text
-  auditedAt         DateTime?       @map("audited_at")
-  auditTxHash       String?         @map("audit_tx_hash")
-  txHash            String?         @map("tx_hash")
-  approveTxHash     String?         @map("approve_tx_hash")
-  createdAt         DateTime        @default(now()) @map("created_at")
+  reason            String                @db.Text
+  reasonHash        String                @map("reason_hash")
+  /// Hết hạn quyền xem (2 giờ sau khi mở; về thời điểm "không xác nhận" nếu trực lãnh đạo bác bỏ).
+  expiresAt         DateTime              @map("expires_at")
+  reviewStatus      EmergencyReviewStatus @default(PENDING) @map("review_status")
+  reviewedAt        DateTime?             @map("reviewed_at")
+  reviewNote        String?               @map("review_note") @db.Text
+  reviewTxHash      String?               @map("review_tx_hash")
+  audited           Boolean               @default(false)
+  auditNote         String?               @map("audit_note") @db.Text
+  auditedAt         DateTime?             @map("audited_at")
+  auditTxHash       String?               @map("audit_tx_hash")
+  txHash            String?               @map("tx_hash")
+  createdAt         DateTime              @default(now()) @map("created_at")
 
   patient   User     @relation("EmergencyPatient", fields: [patientId], references: [id])
   facility  Facility @relation(fields: [facilityId], references: [id])
   requester User     @relation("EmergencyRequester", fields: [requesterDoctorId], references: [id])
-  approver  User?    @relation("EmergencyApprover", fields: [approverDoctorId], references: [id])
+  reviewer  User?    @relation("EmergencyReviewer", fields: [reviewerDoctorId], references: [id])
 
   @@index([patientId])
-  @@index([facilityId, status])
+  @@index([facilityId, reviewStatus])
   @@map("emergency_requests")
 }
 
