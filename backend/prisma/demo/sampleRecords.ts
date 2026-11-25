@@ -2,8 +2,10 @@ import {
   DiagnosticReportSchema,
   EmergencySummarySchema,
   formatFhirIssues,
+  ImmunizationSchema,
   type DiagnosticReport,
   type EmergencySummary,
+  type Immunization,
 } from "@healthchain/shared/fhir";
 import { toPatientReference } from "@healthchain/shared/crypto";
 import type { z } from "zod";
@@ -92,5 +94,26 @@ export function sampleImagingReport(fhirId: string, patientDidHash: string, issu
       conclusion: "Không thấy tổn thương nhu mô phổi. Bóng tim không to.",
     },
     "Chẩn đoán hình ảnh",
+  );
+}
+
+/** Mũi tiêm chủng mẫu — viêm gan B mũi 3/3 (sổ tiêm chủng). */
+export function sampleImmunization(fhirId: string, patientDidHash: string, issuedAt: string): Immunization {
+  return assertValid(
+    ImmunizationSchema,
+    {
+      resourceType: "Immunization",
+      id: fhirId,
+      meta: { versionId: "1", lastUpdated: issuedAt },
+      status: "completed",
+      vaccineCode: { text: "Vắc xin viêm gan B (Engerix-B 20mcg)" },
+      patient: { reference: toPatientReference(patientDidHash) },
+      occurrenceDateTime: issuedAt,
+      lotNumber: "AHBVC123AA",
+      performer: PERFORMERS,
+      protocolApplied: [{ doseNumberPositiveInt: 3, seriesDosesPositiveInt: 3, targetDisease: [{ text: "Viêm gan B" }] }],
+      note: "Đã hoàn thành phác đồ 3 mũi. Theo dõi 30 phút sau tiêm, không có phản ứng.",
+    },
+    "Tiêm chủng",
   );
 }

@@ -1,6 +1,6 @@
 import { getBytes, type Signer } from "ethers";
 import { hashCanonical } from "@healthchain/shared/crypto";
-import type { KeyBundle } from "../../src/services/schemas";
+import type { FacilityKeyGrantInput, KeyBundle, PasswordShare } from "../../src/services/schemas";
 
 /**
  * MÔ PHỎNG MẬT MÃ PHÍA CLIENT (Web Crypto API — y hệt trình duyệt) cho seed, integration test và benchmark.
@@ -13,7 +13,8 @@ import type { KeyBundle } from "../../src/services/schemas";
  *  - `doctorSignature` = EIP-191 `signMessage(getBytes(dataHash))` bằng ví bác sĩ.
  */
 const subtle = globalThis.crypto.subtle;
-const PBKDF2_ITERATIONS = 310_000;
+/** OWASP 2023 cho PBKDF2-HMAC-SHA256 — khớp `frontend/src/lib/crypto/keyBundle.ts`. */
+const PBKDF2_ITERATIONS = 600_000;
 
 export const toB64 = (bytes: Uint8Array | ArrayBuffer) =>
   Buffer.from(bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : bytes).toString("base64");
@@ -99,21 +100,39 @@ export async function unwrapMasterKeyWithPassword(bundle: KeyBundle, password: s
   return aesDecrypt(await passwordKey(password, fromB64(w.salt), w.iterations), w.wrappedMasterKey, w.iv);
 }
 
+/** Bệnh nhân: bọc Share 2 (chuỗi hex) bằng PBKDF2(mật khẩu) → `bundle.passwordShare`. */
+export async function wrapShareWithPassword(share: string, password: string): Promise<PasswordShare> {
+  const salt = randomBytes(16);
+  const wrapped = await aesEncrypt(await passwordKey(password, salt, PBKDF2_ITERATIONS), new TextEncoder().encode(share));
+  return { kdf: "PBKDF2-SHA256", iterations: PBKDF2_ITERATIONS, salt: toB64(salt), iv: wrapped.iv, wrappedShare: wrapped.ciphertext };
+}
+
+export async function unwrapShareWithPassword(bundle: KeyBundle, password: string): Promise<string> {
+  if (!bundle.passwordShare) throw new Error("Gói khóa không có mảnh mở bằng mật khẩu");
+  const w = bundle.passwordShare;
+  return new TextDecoder().decode(await aesDecrypt(await passwordKey(password, fromB64(w.salt), w.iterations), w.wrappedShare, w.iv));
+}
+
 export interface EncryptedRecord {
   dataHash: string;
   ciphertext: string;
   iv: string;
   wrappedDekForPatient: string;
   wrappedDekForCreator: string;
+  wrappedDekForFacility: string;
   doctorSignature: string;
   dek: Uint8Array;
 }
 
-/** Quy trình SPEC §3.2: Canonical JSON → SHA-256 → DEK riêng → AES-GCM → bọc DEK 2 bản → bác sĩ ký dataHash. */
+/**
+ * Quy trình SPEC §3.2: Canonical JSON → SHA-256 → DEK riêng → AES-GCM → bọc DEK 3 bản (bệnh nhân, bác sĩ lập,
+ * cơ sở lưu trữ) → bác sĩ ký dataHash.
+ */
 export async function encryptFhirRecord(params: {
   resource: unknown;
   patientPublicKey: string;
   creatorPublicKey: string;
+  facilityPublicKey: string;
   doctor: Signer;
   dek?: Uint8Array;
 }): Promise<EncryptedRecord> {
@@ -126,6 +145,7 @@ export async function encryptFhirRecord(params: {
     iv,
     wrappedDekForPatient: await rsaWrap(params.patientPublicKey, dek),
     wrappedDekForCreator: await rsaWrap(params.creatorPublicKey, dek),
+    wrappedDekForFacility: await rsaWrap(params.facilityPublicKey, dek),
     doctorSignature: await params.doctor.signMessage(getBytes(dataHash)),
     dek,
   };
@@ -133,4 +153,23 @@ export async function encryptFhirRecord(params: {
 
 export async function decryptJson<T = unknown>(dek: Uint8Array, ciphertext: string, iv: string): Promise<T> {
   return JSON.parse(new TextDecoder().decode(await aesDecrypt(dek, ciphertext, iv))) as T;
+}
+
+/** Giao khóa bí mật của cơ sở cho một thành viên: AES-256-GCM(K, PKCS#8) + K bọc RSA-OAEP cho thành viên. */
+export async function sealFacilityKey(facilityPrivateKeyPkcs8: string, memberPublicKey: string): Promise<FacilityKeyGrantInput> {
+  const k = randomBytes(32);
+  const sealed = await aesEncrypt(k, fromB64(facilityPrivateKeyPkcs8));
+  const wrappedKey = await rsaWrap(memberPublicKey, k);
+  k.fill(0);
+  return { wrappedKey, ...sealed };
+}
+
+/** Thành viên mở phần khóa cơ sở được giao → PKCS#8 (base64) của khóa bí mật cơ sở. */
+export async function openFacilityKey(memberPrivateKeyPkcs8: string, grant: FacilityKeyGrantInput): Promise<string> {
+  const k = await rsaUnwrap(memberPrivateKeyPkcs8, grant.wrappedKey);
+  try {
+    return toB64(await aesDecrypt(k, grant.ciphertext, grant.iv));
+  } finally {
+    k.fill(0);
+  }
 }
