@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { HealthRecordDto } from "@/lib/api/types";
 import { decryptRecord, RecordDecryptError } from "@/lib/crypto/records";
-import { useSession } from "@/lib/session/SessionProvider";
+import { recordPrivateKey, useSession } from "@/lib/session/SessionProvider";
 
 export type DecryptState<T = unknown> =
   | { status: "idle" }
@@ -28,7 +28,8 @@ async function withSlot<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Giải mã hồ sơ NGAY TRÊN THIẾT BỊ bằng khóa RSA trong bộ nhớ phiên, rồi băm lại để so với `dataHash`.
+ * Giải mã hồ sơ NGAY TRÊN THIẾT BỊ bằng khóa RSA trong bộ nhớ phiên (khóa riêng, hoặc khóa lưu trữ của bệnh viện
+ * khi hồ sơ được mở với tư cách cơ sở lưu trữ), rồi băm lại để so với `dataHash`.
  * Giải mã thất bại (AES-GCM từ chối) ⇒ ciphertext bị sửa ⇒ báo đỏ.
  */
 export function useDecryptedRecord<T = unknown>(record: HealthRecordDto | null | undefined, enabled = true): DecryptState<T> {
@@ -40,7 +41,7 @@ export function useDecryptedRecord<T = unknown>(record: HealthRecordDto | null |
   const wrappedDek = record?.wrappedDek ?? null;
   const dataHash = record?.technical.dataHash ?? null;
   const shredded = record?.anchorStatus === "SHREDDED";
-  const privateKey = keys?.rsaPrivateKey ?? null;
+  const privateKey = record ? recordPrivateKey(keys, record) : null;
 
   useEffect(() => {
     if (!id || !enabled) return;

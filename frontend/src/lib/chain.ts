@@ -1,7 +1,7 @@
 import type { Wallet } from "ethers";
 import * as api from "@/lib/api/endpoints";
 import type { ChainInfo } from "@/lib/api/types";
-import { signatureDeadline, signGrantConsent, signRevokeConsent, signShredRecord } from "@/lib/crypto/eip712";
+import { signatureDeadline, signGrantConsent, signRevokeConsent } from "@/lib/crypto/eip712";
 import { signPreparedTx } from "@/lib/crypto/rawTx";
 
 /** Thông tin chuỗi (domain EIP-712) gần như bất biến → cache trong phiên tải trang. */
@@ -16,7 +16,7 @@ export function getChainInfoCached(): Promise<ChainInfo> {
   return chainInfoPromise;
 }
 
-/** Admin / QTV / Bác sĩ: chuẩn bị → ký trên thiết bị → trả `signedTx` để gửi kèm yêu cầu nghiệp vụ. */
+/** Sở Y tế / Quản lý bệnh viện / Bác sĩ: chuẩn bị → ký trên thiết bị → trả `signedTx` để gửi kèm yêu cầu nghiệp vụ. */
 export async function prepareAndSign(
   wallet: Wallet,
   method: api.ClientTxMethod,
@@ -58,11 +58,5 @@ export async function signRevoke(wallet: Wallet, params: { patientDidHash: strin
     nonce,
     deadline,
   });
-  return { signature, nonce, deadline };
-}
-
-export async function signShred(wallet: Wallet, params: { recordId: string; patientDidHash: string }) {
-  const { domain, nonce, deadline } = await signingContext();
-  const signature = await signShredRecord(wallet, domain, { ...params, nonce, deadline });
   return { signature, nonce, deadline };
 }

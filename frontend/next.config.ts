@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Ẩn nút "N" của Next.js ở góc màn hình khi chạy dev: nó đè lên thẻ người dùng ở thanh bên khi thuyết trình.
+  devIndicators: false,
   transpilePackages: ["@healthchain/shared"],
   experimental: {
     optimizePackageImports: ["lucide-react", "radix-ui"],

@@ -1,19 +1,31 @@
-import type { CategoryKey, UserRole } from "@healthchain/shared/constants";
+import type { CategoryKey, ShredReasonCode, UserRole } from "@healthchain/shared/constants";
 import type { KeyBundle } from "@/lib/crypto/keyBundle";
 import type { PreparedTx } from "@/lib/crypto/rawTx";
 import type { EmergencyShareEnvelope } from "@/lib/crypto/emergency";
+import type { FacilityKeyGrant } from "@/lib/crypto/facilityKey";
 
 /** Kiểu dữ liệu phản hồi — phản chiếu `backend/src/services/dto.ts` & `backend/src/routes/*`. Ngày giờ là chuỗi ISO. */
 export type { UserRole };
 export type ChainTxStatus = "PENDING" | "CONFIRMED" | "FAILED";
 export type AnchorStatus = "PENDING_ANCHOR" | "ANCHORED" | "FAILED" | "SHREDDED";
 export type ShareType = "CUSTODY_MASTER" | "EMERGENCY_NODE_1" | "EMERGENCY_NODE_2";
-export type AccessMode = "OWNER" | "CREATOR" | "CONSENT" | "EMERGENCY";
-export type KeyType = "PATIENT" | "CREATOR" | "SHARED";
+/** `FACILITY`: bác sĩ đang làm việc tại cơ sở lưu trữ hồ sơ — mở bằng khóa lưu trữ của cơ sở. */
+export type AccessMode = "OWNER" | "CREATOR" | "FACILITY" | "CONSENT" | "EMERGENCY";
+export type KeyType = "PATIENT" | "CREATOR" | "SHARED" | "FACILITY";
 export type IntegrityStatus = "VALID" | "HASH_MISMATCH" | "PENDING_ANCHOR" | "SHREDDED" | "FAILED";
 export type ConsentStatus = "PENDING" | "ACTIVE" | "EXPIRED" | "REVOKED" | "FAILED";
-export type EmergencyStatus = "PENDING" | "APPROVED" | "EXPIRED";
+/** Break-Glass mở ngay; trực lãnh đạo xác nhận SAU. Quyền xem còn hay đóng xem `accessActive`. */
+export type EmergencyReviewStatus = "PENDING" | "CONFIRMED" | "REJECTED";
 export type AuditAccessType = "NORMAL" | "EMERGENCY" | "SHREDDED" | "CONSENT_GRANTED" | "CONSENT_REVOKED";
+export type Gender = "MALE" | "FEMALE" | "OTHER";
+/** Thông tin hành chính của bệnh nhân đi kèm hồ sơ (ngày sinh `yyyy-mm-dd`). */
+export interface PatientRef {
+  id: string;
+  fullName: string;
+  birthDate?: string | null;
+  gender?: Gender | null;
+  patientDidHash?: string | null;
+}
 export type FhirResourceTypeName = "DiagnosticReport" | "Observation" | "MedicationRequest" | "AllergyIntolerance" | "Immunization" | "Bundle";
 
 export interface FacilityRef {
@@ -27,6 +39,8 @@ export interface SelfUser {
   email: string;
   role: UserRole;
   fullName: string;
+  birthDate?: string | null;
+  gender?: Gender | null;
   facility: FacilityRef | null;
   walletAddress: string | null;
   patientDidHash: string | null;
@@ -36,6 +50,8 @@ export interface SelfUser {
   isActive: boolean;
   createdAt: string;
   recoveryShares?: ShareType[];
+  /** Bệnh nhân đã có mã QR khôi phục (máy chủ chỉ giữ băm của bằng chứng một chiều). */
+  hasRecoveryCode?: boolean;
 }
 
 export interface PublicUser {
@@ -51,11 +67,38 @@ export interface PublicUser {
 export interface ManagedDoctor extends PublicUser {
   email: string;
   onChainStatus: ChainTxStatus | null;
+  /** Đang được Quản lý bệnh viện phân công trực lãnh đạo (người xác nhận ca cấp cứu của cơ sở). */
+  isDutyLeader: boolean;
+  /** Sở Y tế đã thu hồi giấy phép hành nghề (vĩnh viễn). */
+  licenseRevoked: boolean;
+  /** Đang làm việc / đã kết thúc làm việc tại cơ sở (còn giấy phép) / bị thu hồi giấy phép. */
+  practiceStatus: "ACTIVE" | "ENDED" | "LICENSE_REVOKED";
+  /** Đã được giao khóa lưu trữ của cơ sở (đọc được hồ sơ bệnh viện lưu trữ). */
+  hasFacilityKey: boolean;
+}
+
+/** Khóa lưu trữ của cơ sở: khóa công khai + phần khóa bí mật đã giao cho chính người gọi. */
+export interface FacilityKeyInfo {
+  facilityId: string;
+  publicKey: string | null;
+  grant: FacilityKeyGrant | null;
+}
+
+/** Bác sĩ chuyển đến (đã kết thúc làm việc ở cơ sở cũ, còn giấy phép) — kết quả tra cứu theo email. */
+export interface TransferDoctor {
+  id: string;
+  fullName: string;
+  email: string;
+  walletAddress: string;
+  rsaPublicKey: string | null;
+  previousFacility: { id: string; name: string } | null;
 }
 
 export interface PatientLookup {
   id: string;
   fullName: string;
+  birthDate?: string | null;
+  gender?: Gender | null;
   patientDidHash: string | null;
   rsaPublicKey: string | null;
   walletAddress: string | null;
@@ -89,7 +132,7 @@ export interface RecordTechnical {
 
 export interface HealthRecordDto {
   id: string;
-  patient: { id: string; fullName: string };
+  patient: PatientRef;
   version: number;
   previousRecordId: string | null;
   previousRecordHash: string | null;
@@ -101,6 +144,7 @@ export interface HealthRecordDto {
   anchorStatus: AnchorStatus;
   createdAt: string;
   shreddedAt: string | null;
+  shredReason: ShredReasonCode | null;
   facility: FacilityRef;
   creatorDoctor: { id: string; fullName: string };
   accessMode: AccessMode;
@@ -176,35 +220,40 @@ export interface EmergencyRequestDto {
   patientId: string;
   facilityId: string;
   requesterDoctorId: string;
-  approverDoctorId: string | null;
+  reviewerDoctorId: string | null;
+  reasonCode: string;
   reason: string;
   reasonHash: string;
-  status: EmergencyStatus;
-  approvedAt: string | null;
-  expiresAt: string | null;
+  expiresAt: string;
+  reviewStatus: EmergencyReviewStatus;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+  reviewTxHash: string | null;
   audited: boolean;
   auditNote: string | null;
   auditedAt: string | null;
   auditTxHash: string | null;
   txHash: string | null;
-  approveTxHash: string | null;
   createdAt: string;
   patient: { id: string; fullName: string };
   facility: { id: string; name: string; facilityCode: string };
   requester: { id: string; fullName: string };
-  approver: { id: string; fullName: string } | null;
+  reviewer: { id: string; fullName: string } | null;
+  /** Quyền xem Gói sinh tồn còn hiệu lực (2 giờ, đóng sớm nếu bị "không xác nhận"). */
+  accessActive: boolean;
 }
 
-export interface EmergencyListItem extends EmergencyRequestDto {
+export interface EmergencyListItem extends Omit<EmergencyRequestDto, "facility"> {
+  facility: EmergencyRequestDto["facility"] & { dutyLeader: { id: string; fullName: string } | null };
   isMine: boolean;
-  canApprove: boolean;
+  canReview: boolean;
 }
 
 export interface EmergencyBundle {
   requestId: string;
   accessMode: "EMERGENCY";
   expiresAt: string;
-  patient: { id: string; fullName: string };
+  patient: PatientRef;
   record: {
     id: string;
     version: number;
@@ -226,8 +275,27 @@ export interface FacilityDto {
   address: string | null;
   isActive: boolean;
   activeDoctors: number;
+  dutyLeader: { id: string; fullName: string } | null;
   txHash: string | null;
   createdAt: string;
+}
+
+/** Hồ sơ lưu trữ tại cơ sở — Quản lý bệnh viện chỉ thấy siêu dữ liệu, không có nội dung bệnh án. */
+export interface StoredRecordItem {
+  id: string;
+  version: number;
+  categoryBitmask: number;
+  fhirResourceType: string;
+  anchorStatus: AnchorStatus;
+  createdAt: string;
+  shreddedAt: string | null;
+  shredReason: ShredReasonCode | null;
+  shredNote: string | null;
+  shredTxHash: string | null;
+  retentionExpired: boolean;
+  patient: { id: string; fullName: string };
+  creatorDoctor: { id: string; fullName: string };
+  shreddedBy: { id: string; fullName: string } | null;
 }
 
 export interface AuditLogItem {
@@ -242,13 +310,15 @@ export interface AuditLogItem {
 
 export interface EmergencyAlert {
   id: string;
-  status: EmergencyStatus;
+  accessActive: boolean;
+  reviewStatus: EmergencyReviewStatus;
   reason: string;
   facilityName: string;
   requesterName: string;
-  approverName: string | null;
-  approvedAt: string | null;
-  expiresAt: string | null;
+  reviewerName: string | null;
+  openedAt: string;
+  reviewedAt: string | null;
+  expiresAt: string;
   audited: boolean;
 }
 

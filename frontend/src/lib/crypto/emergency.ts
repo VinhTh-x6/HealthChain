@@ -7,7 +7,7 @@ import { rsaUnwrap } from "./rsa";
 
 /**
  * Break-Glass (SPEC §3.3): 2 nút lưu ký nhả E-Share 1 & 2, mỗi mảnh bọc RSA-OAEP bằng khóa công khai của bác sĩ
- * được duyệt. Thiết bị bác sĩ mở 2 mảnh → ghép Shamir 2-of-3 ra DEK Gói sinh tồn → giải mã DUY NHẤT gói này.
+ * đã mở ca cấp cứu. Thiết bị bác sĩ mở 2 mảnh → ghép Shamir 2-of-3 ra DEK Gói sinh tồn → giải mã DUY NHẤT gói này.
  */
 export interface EmergencyShareEnvelope {
   node: 1 | 2;

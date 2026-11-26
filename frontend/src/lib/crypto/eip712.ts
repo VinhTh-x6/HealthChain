@@ -2,10 +2,8 @@ import type { BaseWallet, TypedDataDomain } from "ethers";
 import {
   GRANT_CONSENT_TYPES,
   REVOKE_CONSENT_TYPES,
-  SHRED_RECORD_TYPES,
   type GrantConsentMessage,
   type RevokeConsentMessage,
-  type ShredRecordMessage,
 } from "@healthchain/shared/constants";
 
 /**
@@ -39,8 +37,4 @@ export function signGrantConsent(wallet: BaseWallet, domain: Eip712DomainInfo, m
 
 export function signRevokeConsent(wallet: BaseWallet, domain: Eip712DomainInfo, message: RevokeConsentMessage): Promise<string> {
   return wallet.signTypedData(toTypedDomain(domain), REVOKE_CONSENT_TYPES, message);
-}
-
-export function signShredRecord(wallet: BaseWallet, domain: Eip712DomainInfo, message: ShredRecordMessage): Promise<string> {
-  return wallet.signTypedData(toTypedDomain(domain), SHRED_RECORD_TYPES, message);
 }

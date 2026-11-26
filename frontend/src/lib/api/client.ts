@@ -17,7 +17,7 @@ export class ApiError extends Error {
   }
 }
 
-const TOKEN_KEY = "healthchain.token";
+export const TOKEN_KEY = "healthchain.token";
 
 /** JWT lưu trong sessionStorage — mỗi tab một phiên (thuận tiện demo song song bệnh nhân & bác sĩ). */
 export const tokenStore = {

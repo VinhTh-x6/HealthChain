@@ -8,3 +8,4 @@ export * from "./rawTx";
 export * from "./recovery";
 export * from "./emergency";
 export * from "./deviceVault";
+export * from "./facilityKey";

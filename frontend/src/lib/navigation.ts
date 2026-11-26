@@ -25,3 +25,15 @@ export function extractPatientId(text: string): string | null {
   const m = text.trim().match(UUID_RE);
   return m ? m[0].toLowerCase() : null;
 }
+
+/**
+ * Mã QR của bác sĩ để bệnh nhân quét khi muốn chia sẻ hồ sơ: một đường dẫn mở thẳng bước 2 của luồng chia sẻ
+ * (quét bằng camera điện thoại cũng mở được). Chỉ chứa mã bác sĩ, không có thông tin bệnh nhân.
+ */
+export function doctorShareUrl(doctorId: string): string {
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  return `${origin}/patient/sharing?doctor=${doctorId}`;
+}
+
+/** Trích mã bác sĩ từ chuỗi quét được (đường dẫn chia sẻ hoặc uuid trần). */
+export const extractDoctorId = extractPatientId;

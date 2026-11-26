@@ -50,10 +50,6 @@ export async function loadDeviceKey(userId: string): Promise<CryptoKey | null> {
   }
 }
 
-export async function hasDeviceKey(userId: string): Promise<boolean> {
-  return (await loadDeviceKey(userId)) !== null;
-}
-
 export async function forgetDeviceKey(userId: string): Promise<void> {
   await run("readwrite", (s) => s.delete(userId));
 }

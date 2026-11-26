@@ -7,7 +7,7 @@ import { rsaUnwrap, rsaWrap } from "./rsa";
 /**
  * Quy trình SPEC §3.2 — khớp `backend/prisma/demo/clientCrypto.ts#encryptFhirRecord`:
  * Canonical JSON → SHA-256 (`dataHash`) → DEK 256-bit riêng cho từng hồ sơ → AES-256-GCM(JSON.stringify(resource))
- * → bọc DEK cho bệnh nhân & bác sĩ tạo (RSA-OAEP) → bác sĩ ký EIP-191 lên `dataHash`.
+ * → bọc DEK cho bệnh nhân, bác sĩ tạo & cơ sở lưu trữ (RSA-OAEP) → bác sĩ ký EIP-191 lên `dataHash`.
  */
 export interface EncryptedRecord {
   dataHash: string;
@@ -15,6 +15,7 @@ export interface EncryptedRecord {
   iv: string;
   wrappedDekForPatient: string;
   wrappedDekForCreator: string;
+  wrappedDekForFacility: string;
   doctorSignature: string;
   /** DEK trần — CHỈ giữ trong bộ nhớ để mã hóa tệp đính kèm, gọi `wipe()` ngay sau khi dùng. */
   dek: Uint8Array<ArrayBuffer>;
@@ -24,18 +25,20 @@ export async function encryptFhirRecord(params: {
   resource: unknown;
   patientPublicKey: string;
   creatorPublicKey: string;
+  facilityPublicKey: string;
   signer: Signer;
   dek?: Uint8Array;
 }): Promise<EncryptedRecord> {
   const dataHash = hashCanonical(params.resource);
   const dek = params.dek ? buf(params.dek) : randomBytes(32);
-  const [sealed, wrappedDekForPatient, wrappedDekForCreator, doctorSignature] = await Promise.all([
+  const [sealed, wrappedDekForPatient, wrappedDekForCreator, wrappedDekForFacility, doctorSignature] = await Promise.all([
     aesEncrypt(dek, utf8Encode(JSON.stringify(params.resource))),
     rsaWrap(params.patientPublicKey, dek),
     rsaWrap(params.creatorPublicKey, dek),
+    rsaWrap(params.facilityPublicKey, dek),
     params.signer.signMessage(getBytes(dataHash)),
   ]);
-  return { dataHash, ...sealed, wrappedDekForPatient, wrappedDekForCreator, doctorSignature, dek };
+  return { dataHash, ...sealed, wrappedDekForPatient, wrappedDekForCreator, wrappedDekForFacility, doctorSignature, dek };
 }
 
 export interface EncryptedAttachment {
