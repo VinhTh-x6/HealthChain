@@ -8,7 +8,7 @@ function Toaster(props: ToasterProps) {
       position="top-center"
       richColors
       closeButton
-      toastOptions={{ classNames: { toast: "font-sans text-[15px] rounded-xl", title: "font-semibold" } }}
+      toastOptions={{ classNames: { toast: "font-sans text-base rounded-xl", title: "font-semibold" } }}
       {...props}
     />
   );
