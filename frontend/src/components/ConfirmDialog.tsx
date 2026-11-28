@@ -30,6 +30,7 @@ export function ConfirmDialog({
   cancelLabel = "Hủy",
   destructive = false,
   typedConfirmation,
+  confirmBlocked = false,
   children,
   onConfirm,
 }: {
@@ -42,6 +43,8 @@ export function ConfirmDialog({
   cancelLabel?: string;
   destructive?: boolean;
   typedConfirmation?: string;
+  /** Khóa nút xác nhận tới khi người dùng hoàn tất phần nội dung riêng (vd tick cam kết). */
+  confirmBlocked?: boolean;
   children?: ReactNode;
   /** Trả về `false` để giữ hộp thoại mở (vd lỗi kiểm tra dữ liệu). */
   onConfirm: () => Promise<unknown> | unknown;
@@ -59,7 +62,7 @@ export function ConfirmDialog({
     if (open === undefined) setInternalOpen(next);
   };
 
-  const confirmDisabled = busy || (typedConfirmation !== undefined && typed.trim().toUpperCase() !== typedConfirmation.toUpperCase());
+  const confirmDisabled = busy || confirmBlocked || (typedConfirmation !== undefined && typed.trim().toUpperCase() !== typedConfirmation.toUpperCase());
 
   const handleConfirm = async () => {
     setBusy(true);

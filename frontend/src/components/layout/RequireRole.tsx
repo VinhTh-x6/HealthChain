@@ -55,7 +55,7 @@ function UnlockScreen() {
       <Card className="w-full max-w-md">
         <CardHeader>
           <LockKeyhole className="mb-2 size-6 text-primary" aria-hidden />
-          <CardTitle className="text-xl">Mở khóa bảo mật</CardTitle>
+          <CardTitle className="text-title">Mở khóa bảo mật</CardTitle>
           <CardDescription>
             Xin chào {user.fullName}. Hồ sơ sức khỏe được mã hóa trên thiết bị — cần mở khóa để xem.
           </CardDescription>
@@ -75,7 +75,7 @@ function UnlockScreen() {
           ) : (
             <Button asChild className="w-full">
               <Link href="/recovery">
-                <KeyRound aria-hidden /> Khôi phục bằng mảnh khôi phục
+                <KeyRound aria-hidden /> Mở bằng mã QR khôi phục
               </Link>
             </Button>
           )}

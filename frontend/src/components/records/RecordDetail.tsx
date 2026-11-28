@@ -7,7 +7,9 @@ import { ArrowLeft, FileDown, GitBranch, Loader2, Lock, Paperclip, ShieldAlert, 
 import { toast } from "sonner";
 import { fhirTitle, FhirRecordView } from "@/components/FhirRecordView";
 import { QrCard } from "@/components/QrCard";
-import { QrVerify } from "@/components/QrVerify";
+import { VerifyHeadline, verificationRows } from "@/components/QrVerify";
+import { TechnicalDetails } from "@/components/TechnicalDetails";
+import { FhirExportButton } from "@/components/records/FhirExportButton";
 import { CategoryBadges, IntegrityBadge, type IntegrityView } from "@/components/StatusBadge";
 import { DetailSkeleton, EmptyState, ErrorState } from "@/components/states";
 import { WatermarkViewer } from "@/components/WatermarkViewer";
@@ -19,10 +21,10 @@ import * as api from "@/lib/api/endpoints";
 import type { HealthRecordDto } from "@/lib/api/types";
 import { wipe } from "@/lib/crypto/encoding";
 import { decryptAttachment, unwrapDek } from "@/lib/crypto/records";
-import { categoryLabel, formatDateTime, shortHash } from "@/lib/format";
+import { categoryLabel, doctorName, formatDateTime, genderAge, quoteReason, shortHash } from "@/lib/format";
 import { useDecryptedRecord, type DecryptState } from "@/lib/hooks/useDecryptedRecord";
 import { verifyUrl } from "@/lib/navigation";
-import { useSession } from "@/lib/session/SessionProvider";
+import { recordPrivateKey, useSession } from "@/lib/session/SessionProvider";
 
 export interface RecordDetailContext {
   record: HealthRecordDto;
@@ -31,13 +33,13 @@ export interface RecordDetailContext {
   refresh: () => Promise<void>;
 }
 
-function integrityOf(dec: DecryptState, server: IntegrityView | undefined): IntegrityView {
+export function integrityOf(dec: DecryptState, server: IntegrityView | undefined): IntegrityView {
   if (dec.status === "error" && dec.tampered) return "TAMPERED";
   if (dec.status === "ok" && !dec.hashMatches) return "TAMPERED";
   return server ?? "CHECKING";
 }
 
-function AttachmentViewer({ record }: { record: HealthRecordDto }) {
+export function AttachmentViewer({ record }: { record: HealthRecordDto }) {
   const { keys } = useSession();
   const [busy, setBusy] = useState(false);
   const [file, setFile] = useState<{ url: string; type: string } | null>(null);
@@ -47,10 +49,11 @@ function AttachmentViewer({ record }: { record: HealthRecordDto }) {
   }, [file]);
 
   const open = async () => {
-    if (!keys || !record.wrappedDek) return;
+    const privateKey = recordPrivateKey(keys, record);
+    if (!privateKey || !record.wrappedDek) return;
     setBusy(true);
     try {
-      const [{ attachment }, dek] = await Promise.all([api.getAttachment(record.id), unwrapDek(keys.rsaPrivateKey, record.wrappedDek)]);
+      const [{ attachment }, dek] = await Promise.all([api.getAttachment(record.id), unwrapDek(privateKey, record.wrappedDek)]);
       try {
         const blob = await decryptAttachment(dek, attachment);
         setFile({ url: URL.createObjectURL(blob), type: blob.type });
@@ -84,6 +87,11 @@ function AttachmentViewer({ record }: { record: HealthRecordDto }) {
   );
 }
 
+/** Hồ sơ đang chờ giao dịch on-chain (neo Merkle Batch hoặc đánh dấu tiêu hủy). */
+export function isAwaitingChain(record: { anchorStatus: string; technical: { shredTxHash: string | null } }): boolean {
+  return record.anchorStatus === "PENDING_ANCHOR" || (record.anchorStatus === "SHREDDED" && !record.technical.shredTxHash);
+}
+
 /**
  * Chi tiết hồ sơ dùng chung cho Bệnh nhân & Bác sĩ: giải mã trên thiết bị, đối chiếu dấu Blockchain,
  * chuỗi phiên bản, tệp đính kèm, mã QR kiểm chứng. Bác sĩ luôn xem qua Dynamic Watermark.
@@ -95,19 +103,33 @@ export function RecordDetail({
   hrefFor,
   watermark,
   actions,
+  demoTools,
+  patientHref,
 }: {
   recordId: string;
+  /** Liên kết tới trang tóm tắt bệnh nhân (cổng bác sĩ). */
+  patientHref?: (patientId: string) => string;
   backHref: string;
   backLabel: string;
   hrefFor: (id: string) => string;
   watermark?: { viewerName: string; facilityCode?: string | null };
   actions?: (ctx: RecordDetailContext) => ReactNode;
+  /** Công cụ trình diễn (chỉ chế độ demo) — đặt riêng ở cột phải, không đứng cạnh thao tác chính. */
+  demoTools?: (ctx: RecordDetailContext) => ReactNode;
 }) {
-  const rec = useSWR(["record", recordId], () => api.getRecord(recordId));
-  const record = rec.data?.record;
-  const ver = useSWR(record ? ["verify", recordId, record.technical.dataHash, record.anchorStatus] : null, () => api.verifyRecord(recordId), {
-    revalidateOnFocus: false,
+  // Tự làm mới khi hệ thống còn đang đóng dấu / ghi nhận tiêu hủy lên Blockchain (Outbox Worker xử lý nền).
+  const rec = useSWR(["record", recordId], () => api.getRecord(recordId), {
+    refreshInterval: (data) => (data && isAwaitingChain(data.record) ? 3000 : 0),
   });
+  const record = rec.data?.record;
+  const ver = useSWR(
+    record ? ["verify", recordId, record.technical.dataHash, record.anchorStatus, record.technical.shredTxHash] : null,
+    () => api.verifyRecord(recordId),
+    // Giữ kết quả cũ trong lúc kiểm chứng lại → thẻ kiểm chứng không bị tháo/gắn lại (mục chi tiết đang mở không tự đóng).
+    { revalidateOnFocus: false, keepPreviousData: true },
+  );
+  // Không bao giờ hiển thị kết quả giữ lại của một hồ sơ khác (khi chuyển giữa v1 ↔ v2).
+  const verification = ver.data?.verification.recordId.toLowerCase() === recordId.toLowerCase() ? ver.data.verification : undefined;
   const dec = useDecryptedRecord(record);
 
   if (rec.isLoading) return <DetailSkeleton />;
@@ -120,7 +142,7 @@ export function RecordDetail({
     );
   }
 
-  const integrity = integrityOf(dec, ver.data?.verification.integrity);
+  const integrity = integrityOf(dec, verification?.integrity);
   const refresh = async () => {
     await rec.mutate();
     await ver.mutate();
@@ -128,12 +150,14 @@ export function RecordDetail({
   const category = record.categories[0] ?? "GENERAL_EXAM";
   const title = dec.status === "ok" ? (fhirTitle(dec.resource) ?? categoryLabel(category)) : categoryLabel(category);
   const shredded = record.anchorStatus === "SHREDDED";
+  const ctx: RecordDetailContext = { record, decrypted: dec, integrity, refresh };
+  const demo = demoTools?.(ctx);
 
   const content = shredded ? (
-    <EmptyState icon={Trash2} title="Hồ sơ đã được tiêu hủy" description={`Nội dung và mọi khóa giải mã đã bị xóa vĩnh viễn lúc ${formatDateTime(record.shreddedAt)}.`} />
+    <EmptyState icon={Trash2} title="Hồ sơ đã được hủy" description={`Nội dung và mọi khóa giải mã đã bị xóa vĩnh viễn lúc ${formatDateTime(record.shreddedAt)}.`} />
   ) : dec.status === "ok" ? (
     <div className="p-5 sm:p-6">
-      <FhirRecordView resource={dec.resource} />
+      <FhirRecordView resource={dec.resource} hideTitle />
     </div>
   ) : dec.status === "error" ? (
     <div className="flex flex-col items-center gap-2 p-8 text-center text-destructive">
@@ -162,30 +186,38 @@ export function RecordDetail({
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 space-y-2">
-          <h1 className="break-anywhere text-balance text-2xl font-semibold sm:text-[28px] sm:leading-tight">{title}</h1>
+          <h1 className="break-anywhere text-balance text-title font-bold">{title}</h1>
           <p className="text-muted-foreground">
-            {record.facility.name} · {record.creatorDoctor.fullName} · {formatDateTime(record.createdAt)}
+            {patientHref ? (
+              <>
+                <Link href={patientHref(record.patient.id)} className="font-medium text-foreground hover:text-primary hover:underline">
+                  {record.patient.fullName}
+                </Link>
+                {genderAge(record.patient) ? ` (${genderAge(record.patient)})` : ""}
+                {" · "}
+              </>
+            ) : null}
+            {record.facility.name} · {doctorName(record.creatorDoctor.fullName)} · {formatDateTime(record.createdAt)}
           </p>
           <div className="flex flex-wrap gap-2">
-            <IntegrityBadge status={shredded ? "SHREDDED" : ver.isLoading ? "CHECKING" : integrity} />
+            <IntegrityBadge status={shredded ? "SHREDDED" : !verification ? "CHECKING" : integrity} />
             <CategoryBadges mask={record.categoryBitmask} />
           </div>
         </div>
-        {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions({ record, decrypted: dec, integrity, refresh })}</div> : null}
+        {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions(ctx)}</div> : null}
       </div>
 
       {record.version > 1 || record.nextRecordId ? (
-        <Card className="border-info/30 bg-info-soft/40 py-4">
-          <CardContent className="space-y-1 text-[15px]">
-            <p className="flex items-center gap-2 font-semibold text-info">
-              <GitBranch className="size-4" aria-hidden /> Phiên bản {record.version}
+        <div className="space-y-1 rounded-2xl border border-[#BAE6FD] bg-[#F0F9FF] p-4 text-base">
+            <p className="flex items-center gap-2 font-semibold text-[#075985]">
+              <GitBranch className="size-4" aria-hidden /> Bản {record.version}
             </p>
             {record.previousRecordId ? (
               <p>
                 Đính chính từ bản trước.{" "}
-                {record.amendmentReason ? <span className="text-muted-foreground">Lý do: “{record.amendmentReason}”. </span> : null}
+                {record.amendmentReason ? <span className="text-muted-foreground">Lý do: {quoteReason(record.amendmentReason)}. </span> : null}
                 <Link className="font-semibold text-primary hover:underline" href={hrefFor(record.previousRecordId)}>
-                  Xem bản v{record.version - 1}
+                  Xem bản {record.version - 1}
                 </Link>
               </p>
             ) : null}
@@ -197,8 +229,7 @@ export function RecordDetail({
                 </Link>
               </p>
             ) : null}
-          </CardContent>
-        </Card>
+        </div>
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
@@ -220,7 +251,7 @@ export function RecordDetail({
             <Card>
               <CardContent className="space-y-3">
                 <h2 className="flex items-center gap-2 font-semibold">
-                  <Paperclip className="size-4 text-primary" aria-hidden /> Tệp đính kèm (đã mã hóa)
+                  <Paperclip className="size-4 text-primary" aria-hidden /> Tệp đính kèm
                 </h2>
                 {watermark ? (
                   <WatermarkViewer viewerName={watermark.viewerName} facilityCode={watermark.facilityCode} className="p-3">
@@ -233,29 +264,41 @@ export function RecordDetail({
             </Card>
           ) : null}
 
-          <section aria-labelledby="verify-heading" className="space-y-3">
-            <h2 id="verify-heading" className="text-lg font-semibold">
-              Kiểm chứng tính toàn vẹn
-            </h2>
-            {ver.data ? (
-              <QrVerify verification={ver.data.verification} override={shredded ? undefined : integrity === "TAMPERED" ? "TAMPERED" : undefined} recordHref={hrefFor} />
-            ) : ver.error ? (
-              <ErrorState error={ver.error} title="Chưa kiểm chứng được" onRetry={() => ver.mutate()} />
-            ) : (
-              <Skeleton className="h-32 w-full rounded-xl" />
-            )}
-          </section>
+          {verification ? (
+            <TechnicalDetails rows={verificationRows(verification)}>
+              {dec.status === "ok" && !shredded ? <FhirExportButton record={record} resource={dec.resource} /> : null}
+            </TechnicalDetails>
+          ) : null}
         </div>
 
-        <aside className="space-y-4">
+        <aside className="space-y-4" aria-label="Kiểm chứng hồ sơ">
+          {verification ? (
+            <VerifyHeadline
+              verification={verification}
+              override={shredded ? undefined : integrity === "TAMPERED" ? "TAMPERED" : undefined}
+              recordHref={hrefFor}
+              titleAs="h2"
+              compact
+            />
+          ) : ver.error ? (
+            <ErrorState error={ver.error} title="Chưa kiểm chứng được" onRetry={() => ver.mutate()} />
+          ) : (
+            <Skeleton className="h-24 w-full rounded-2xl" />
+          )}
           {!shredded ? (
             <QrCard
               value={verifyUrl(record.id)}
               title="Mã QR kiểm chứng"
               subtitle="Cơ sở y tế khác quét mã này để xác nhận hồ sơ là bản gốc."
               fileName={`kiem-chung-${record.id.slice(2, 10)}`}
-              size={200}
+              size={180}
             />
+          ) : null}
+          {demo ? (
+            <div className="rounded-2xl border border-dashed border-warning/50 p-4">
+              <p className="mb-2 text-caption font-medium text-warning">Công cụ trình diễn</p>
+              {demo}
+            </div>
           ) : null}
         </aside>
       </div>
@@ -265,7 +308,7 @@ export function RecordDetail({
 
 function BackLink({ href, label }: { href: string; label: string }) {
   return (
-    <Link href={href} className="inline-flex min-h-11 items-center gap-2 text-[15px] font-medium text-primary hover:underline">
+    <Link href={href} className="inline-flex min-h-11 items-center gap-2 text-base font-medium text-primary hover:underline">
       <ArrowLeft className="size-4" aria-hidden /> {label}
     </Link>
   );

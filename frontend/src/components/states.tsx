@@ -1,29 +1,41 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { AlertTriangle, Inbox, Loader2, RefreshCw } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Inbox, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 
+/** Đầu trang dùng chung cho mọi cổng: tiêu đề + mô tả bên trái, nút bên phải căn giữa theo chiều dọc. */
 export function PageHeader({
   title,
   description,
   actions,
+  className,
 }: {
-  title: string;
+  title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className={cn("mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-4", className)}>
       <div className="min-w-0">
-        <h1 className="text-balance text-2xl font-semibold text-foreground sm:text-[28px] sm:leading-tight">{title}</h1>
-        {description ? <p className="mt-1 max-w-2xl text-pretty text-muted-foreground">{description}</p> : null}
+        <h1 className="text-balance text-title font-bold text-foreground">{title}</h1>
+        {description ? <div className="mt-1 max-w-3xl text-pretty text-base text-muted-foreground">{description}</div> : null}
       </div>
-      {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
+  );
+}
+
+/** Dòng "mọi việc ổn" đặt trong mô tả đầu trang tổng quan. */
+export function AllClear({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-success">
+      <CheckCircle2 className="size-4" aria-hidden /> {children}
+    </span>
   );
 }
 
@@ -111,23 +123,3 @@ export function DetailSkeleton() {
   );
 }
 
-export function InlineSpinner({ label }: { label?: string }) {
-  return (
-    <span className="inline-flex items-center gap-2 text-muted-foreground" role="status">
-      <Loader2 className="size-4 animate-spin" aria-hidden />
-      {label ? <span>{label}</span> : <span className="sr-only">Đang xử lý</span>}
-    </span>
-  );
-}
-
-export function StatCard({ label, value, tone = "default" }: { label: string; value: ReactNode; tone?: "default" | "warning" | "destructive" }) {
-  const toneClass = { default: "text-foreground", warning: "text-warning", destructive: "text-destructive" }[tone];
-  return (
-    <Card className="gap-2 py-5">
-      <CardContent className="space-y-2">
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <div className={cn("tabular text-[28px] leading-none font-semibold", toneClass)}>{value}</div>
-      </CardContent>
-    </Card>
-  );
-}

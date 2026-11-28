@@ -68,10 +68,10 @@ export function QrCard({
       {subtitle ? <p className="max-w-xs text-pretty text-sm text-muted-foreground">{subtitle}</p> : null}
       {showActions ? (
         <div className="no-print flex flex-wrap justify-center gap-2">
-          <Button variant="outline" size="sm" onClick={download}>
+          <Button variant="outline" size="sm" className="max-sm:h-11 max-sm:px-4" onClick={download}>
             <Download aria-hidden /> Tải ảnh
           </Button>
-          <Button variant="outline" size="sm" onClick={print}>
+          <Button variant="outline" size="sm" className="max-sm:h-11 max-sm:px-4" onClick={print}>
             <Printer aria-hidden /> In
           </Button>
         </div>

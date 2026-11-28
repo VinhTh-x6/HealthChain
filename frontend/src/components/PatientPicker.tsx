@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState } from "react";
 import dynamic from "next/dynamic";
 import { Loader2, ScanLine, Search, UserRound } from "lucide-react";
 import { CCCD_REGEX } from "@healthchain/shared/crypto";
@@ -16,12 +16,24 @@ import { extractPatientId } from "@/lib/navigation";
 const QrScanner = dynamic(() => import("@/components/QrScanner"), { ssr: false });
 
 /** Tìm bệnh nhân bằng số CCCD (backend chỉ so khớp hash, không lưu CCCD) hoặc quét mã QR tiếp đón. */
-export function PatientPicker({ onSelect, autoFocus = false }: { onSelect: (patient: PatientLookup) => void; autoFocus?: boolean }) {
+export function PatientPicker({
+  onSelect,
+  autoFocus = false,
+  initialCccd = "",
+  initialScan = false,
+}: {
+  onSelect: (patient: PatientLookup) => void;
+  autoFocus?: boolean;
+  /** Số CCCD điền sẵn (ví dụ từ ô tìm kiếm trên thanh đầu trang). */
+  initialCccd?: string;
+  /** Mở sẵn hộp quét mã QR. */
+  initialScan?: boolean;
+}) {
   const id = useId();
-  const [cccd, setCccd] = useState("");
+  const [cccd, setCccd] = useState(initialCccd);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [scanOpen, setScanOpen] = useState(false);
+  const [scanOpen, setScanOpen] = useState(initialScan);
 
   const run = async (fn: () => Promise<{ patient: PatientLookup }>) => {
     setBusy(true);
@@ -36,8 +48,8 @@ export function PatientPicker({ onSelect, autoFocus = false }: { onSelect: (pati
     }
   };
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  // Không dùng <form>: component này hay nằm trong biểu mẫu khác (yêu cầu cấp cứu), form lồng form là HTML sai.
+  const submit = () => {
     const v = cccd.replace(/\s/g, "");
     if (!CCCD_REGEX.test(v)) {
       setError("Số CCCD gồm đúng 12 chữ số.");
@@ -48,7 +60,7 @@ export function PatientPicker({ onSelect, autoFocus = false }: { onSelect: (pati
 
   return (
     <div className="space-y-3">
-      <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+      <div role="search" className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <div className="flex-1 space-y-1.5">
           <Label htmlFor={`${id}-cccd`}>Số Căn cước công dân</Label>
           <Input
@@ -59,20 +71,26 @@ export function PatientPicker({ onSelect, autoFocus = false }: { onSelect: (pati
             placeholder="12 chữ số"
             value={cccd}
             onChange={(e) => setCccd(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                submit();
+              }
+            }}
             autoFocus={autoFocus}
             aria-invalid={!!error}
             className="tabular text-lg tracking-wider"
           />
         </div>
         <div className="flex gap-2">
-          <Button type="submit" disabled={busy} className="flex-1 sm:flex-none">
+          <Button type="button" onClick={submit} disabled={busy} className="flex-1 sm:flex-none">
             {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Search aria-hidden />} Tìm
           </Button>
           <Button type="button" variant="outline" onClick={() => setScanOpen(true)} className="flex-1 sm:flex-none">
             <ScanLine aria-hidden /> Quét QR
           </Button>
         </div>
-      </form>
+      </div>
       {error ? (
         <p role="alert" className="text-sm text-destructive">
           {error}

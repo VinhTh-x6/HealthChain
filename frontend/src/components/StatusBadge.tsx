@@ -1,10 +1,9 @@
 import type { LucideIcon } from "lucide-react";
 import {
   AlertTriangle,
-  Ban,
   CheckCircle2,
   Clock,
-  Flame,
+  LockOpen,
   ShieldAlert,
   ShieldCheck,
   Siren,
@@ -12,7 +11,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import type { AnchorStatus, ConsentStatus, EmergencyStatus, IntegrityStatus } from "@/lib/api/types";
+import type { AnchorStatus, EmergencyReviewStatus, IntegrityStatus } from "@/lib/api/types";
 import { categoryKeysOf, categoryLabel } from "@/lib/format";
 
 type Variant = "success" | "warning" | "destructive" | "info" | "secondary" | "outline" | "default";
@@ -30,13 +29,13 @@ function IconBadge({ icon: Icon, label, variant, title }: { icon: LucideIcon; la
 export function AnchorBadge({ status }: { status: AnchorStatus }) {
   switch (status) {
     case "ANCHORED":
-      return <IconBadge icon={ShieldCheck} label="Đã bảo vệ chống sửa đổi" variant="success" />;
+      return <IconBadge icon={ShieldCheck} label="Đã xác thực" variant="success" />;
     case "PENDING_ANCHOR":
-      return <IconBadge icon={Clock} label="Đang đóng dấu bảo vệ" variant="warning" />;
+      return <IconBadge icon={Clock} label="Đang chờ xác thực" variant="warning" />;
     case "FAILED":
-      return <IconBadge icon={AlertTriangle} label="Chưa đóng dấu được" variant="destructive" />;
+      return <IconBadge icon={AlertTriangle} label="Chưa xác thực được" variant="destructive" />;
     case "SHREDDED":
-      return <IconBadge icon={Trash2} label="Đã tiêu hủy" variant="secondary" />;
+      return <IconBadge icon={Trash2} label="Đã hủy" variant="secondary" />;
   }
 }
 
@@ -46,12 +45,12 @@ export type IntegrityView = IntegrityStatus | "TAMPERED" | "CHECKING";
 export function IntegrityBadge({ status, large = false }: { status: IntegrityView; large?: boolean }) {
   const cls = large ? "px-3 py-1.5 text-sm [&_svg]:size-4" : "";
   const map: Record<IntegrityView, { icon: LucideIcon; label: string; variant: Variant }> = {
-    VALID: { icon: ShieldCheck, label: "Toàn vẹn — khớp dấu Blockchain", variant: "success" },
-    PENDING_ANCHOR: { icon: Clock, label: "Đang chờ đóng dấu", variant: "warning" },
+    VALID: { icon: ShieldCheck, label: "Đã xác thực", variant: "success" },
+    PENDING_ANCHOR: { icon: Clock, label: "Đang chờ xác thực", variant: "warning" },
     HASH_MISMATCH: { icon: ShieldAlert, label: "Cảnh báo: dữ liệu bị sửa đổi", variant: "destructive" },
     TAMPERED: { icon: ShieldAlert, label: "Cảnh báo: dữ liệu bị sửa đổi", variant: "destructive" },
     FAILED: { icon: AlertTriangle, label: "Chưa xác minh được", variant: "warning" },
-    SHREDDED: { icon: Trash2, label: "Hồ sơ đã tiêu hủy", variant: "secondary" },
+    SHREDDED: { icon: Trash2, label: "Hồ sơ đã hủy", variant: "secondary" },
     CHECKING: { icon: Clock, label: "Đang kiểm chứng…", variant: "info" },
   };
   const m = map[status];
@@ -63,29 +62,24 @@ export function IntegrityBadge({ status, large = false }: { status: IntegrityVie
   );
 }
 
-export function ConsentStatusBadge({ status }: { status: ConsentStatus }) {
-  switch (status) {
-    case "ACTIVE":
-      return <IconBadge icon={CheckCircle2} label="Đang hiệu lực" variant="success" />;
-    case "PENDING":
-      return <IconBadge icon={Clock} label="Đang kích hoạt" variant="warning" />;
-    case "EXPIRED":
-      return <IconBadge icon={Clock} label="Đã hết hạn" variant="secondary" />;
-    case "REVOKED":
-      return <IconBadge icon={Ban} label="Đã thu hồi" variant="secondary" />;
-    case "FAILED":
-      return <IconBadge icon={XCircle} label="Lỗi kích hoạt" variant="destructive" />;
-  }
+/** Quyền xem Gói sinh tồn của một ca cấp cứu: đang mở (2 giờ) hay đã đóng. */
+export function EmergencyAccessBadge({ active }: { active: boolean }) {
+  return active ? (
+    <IconBadge icon={LockOpen} label="Đang mở" variant="destructive" />
+  ) : (
+    <IconBadge icon={Clock} label="Đã đóng" variant="secondary" />
+  );
 }
 
-export function EmergencyStatusBadge({ status }: { status: EmergencyStatus }) {
+/** Xác nhận sau của bác sĩ trực lãnh đạo. */
+export function EmergencyReviewBadge({ status }: { status: EmergencyReviewStatus }) {
   switch (status) {
     case "PENDING":
-      return <IconBadge icon={Siren} label="Chờ bác sĩ thứ 2 xác nhận" variant="warning" />;
-    case "APPROVED":
-      return <IconBadge icon={Flame} label="Đang mở cấp cứu" variant="destructive" />;
-    case "EXPIRED":
-      return <IconBadge icon={Clock} label="Đã hết hạn" variant="secondary" />;
+      return <IconBadge icon={Siren} label="Chờ xác nhận" variant="warning" />;
+    case "CONFIRMED":
+      return <IconBadge icon={CheckCircle2} label="Đã xác nhận" variant="success" />;
+    case "REJECTED":
+      return <IconBadge icon={XCircle} label="Không xác nhận" variant="destructive" />;
   }
 }
 

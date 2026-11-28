@@ -10,8 +10,8 @@ export function Logo({ subtitle, compact = false, href = "/", className }: { sub
       </span>
       <span className="leading-tight">
         <span className="block font-semibold text-foreground">HealthChain</span>
-        {subtitle && !compact ? <span className="block text-xs text-muted-foreground">{subtitle}</span> : null}
-        {subtitle && compact ? <span className="hidden text-xs text-muted-foreground sm:block">{subtitle}</span> : null}
+        {subtitle && !compact ? <span className="block text-caption text-muted-foreground">{subtitle}</span> : null}
+        {subtitle && compact ? <span className="hidden text-caption text-muted-foreground sm:block">{subtitle}</span> : null}
       </span>
     </Link>
   );

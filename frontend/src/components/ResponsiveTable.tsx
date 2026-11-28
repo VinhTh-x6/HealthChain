@@ -19,6 +19,7 @@ export function ResponsiveTable<T>({
   rowKey,
   cardTitle,
   cardActions,
+  actionsClassName = "w-44",
   caption,
 }: {
   rows: T[];
@@ -26,12 +27,14 @@ export function ResponsiveTable<T>({
   rowKey: (row: T) => string;
   cardTitle: (row: T) => ReactNode;
   cardActions?: (row: T) => ReactNode;
+  /** Độ rộng cột thao tác trên bảng (bảng `table-fixed` nên nút dài phải được chừa đủ chỗ, không bị cắt). */
+  actionsClassName?: string;
   caption?: string;
 }) {
   return (
     <>
       <div className="hidden overflow-hidden rounded-xl border bg-card shadow-sm md:block">
-        <table className="w-full table-fixed text-left text-[15px]">
+        <table className="w-full table-fixed text-left text-base">
           {caption ? <caption className="sr-only">{caption}</caption> : null}
           <thead className="bg-muted/60 text-sm text-muted-foreground">
             <tr>
@@ -41,7 +44,7 @@ export function ResponsiveTable<T>({
                 </th>
               ))}
               {cardActions ? (
-                <th scope="col" className="w-44 px-4 py-3 text-right font-semibold">
+                <th scope="col" className={cn("px-4 py-3 text-right font-semibold", actionsClassName)}>
                   <span className="sr-only">Thao tác</span>
                 </th>
               ) : null}
@@ -64,8 +67,8 @@ export function ResponsiveTable<T>({
       <ul className="space-y-3 md:hidden" aria-label={caption}>
         {rows.map((row) => (
           <li key={rowKey(row)} className="rounded-xl border bg-card p-4 shadow-sm">
-            <div className="mb-2 font-semibold">{cardTitle(row)}</div>
-            <dl className="space-y-1.5 text-[15px]">
+            <div className="mb-2">{cardTitle(row)}</div>
+            <dl className="space-y-1.5 text-base">
               {columns
                 .filter((c) => !c.hideOnCard)
                 .map((c) => (

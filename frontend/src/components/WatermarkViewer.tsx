@@ -46,8 +46,8 @@ export function WatermarkViewer({
             <span
               key={i}
               className={cn(
-                "whitespace-nowrap font-mono text-[13px] font-semibold tracking-wide",
-                emergency ? "text-destructive/15" : "text-slate-900/[0.09]",
+                "whitespace-nowrap font-mono text-caption font-semibold tracking-wide",
+                emergency ? "text-destructive/10" : "text-slate-900/[0.06]",
               )}
             >
               {label}

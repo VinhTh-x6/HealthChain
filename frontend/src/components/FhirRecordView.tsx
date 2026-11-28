@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { AlertTriangle, Droplet, HeartPulse, Phone, Pill, Stethoscope } from "lucide-react";
-import type { DiagnosticReport, EmergencySummary, MedicationRequest, Observation } from "@healthchain/shared/fhir";
+import { AlertTriangle, Droplet, HeartPulse, Phone, Pill, Stethoscope, Syringe } from "lucide-react";
+import { EMERGENCY_EMPTY_TEXT_VI, emptyReasonOf, type DiagnosticReport, type EmergencyList, type EmergencySummary, type Immunization, type MedicationRequest, type Observation } from "@healthchain/shared/fhir";
 import { Badge } from "@/components/ui/badge";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatNumber, viDecimal } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const INTERPRETATION_VI: Record<string, { label: string; tone: "success" | "warning" | "destructive" }> = {
@@ -39,14 +39,14 @@ function Field({ label, children, className }: { label: string; children: ReactN
 
 function ObservationRow({ obs }: { obs: Observation }) {
   const interp = obs.interpretation ? INTERPRETATION_VI[obs.interpretation] : undefined;
-  const value = obs.valueQuantity ? `${obs.valueQuantity.value} ${obs.valueQuantity.unit}` : obs.valueString;
+  const value = obs.valueQuantity ? `${formatNumber(obs.valueQuantity.value)} ${obs.valueQuantity.unit}` : obs.valueString;
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-3">
       <div className="min-w-0">
         <p className="font-medium">{obs.code}</p>
         <p className="text-sm text-muted-foreground">
           Mã LOINC {obs.coding.code}
-          {obs.referenceRange ? ` · Tham chiếu: ${obs.referenceRange}` : ""}
+          {obs.referenceRange ? ` · Tham chiếu: ${viDecimal(obs.referenceRange)}` : ""}
         </p>
       </div>
       <div className="flex items-center gap-2">
@@ -57,25 +57,34 @@ function ObservationRow({ obs }: { obs: Observation }) {
   );
 }
 
-function DiagnosticReportView({ r }: { r: DiagnosticReport }) {
+function DiagnosticReportView({ r, hideTitle }: { r: DiagnosticReport; hideTitle: boolean }) {
   return (
     <div className="space-y-5">
-      <div>
-        <h3 className="text-xl font-semibold">{r.code.text}</h3>
-        <p className="text-sm text-muted-foreground">
-          {r.category.map((c) => c.display).join(", ")} · {STATUS_VI[r.status] ?? r.status} · Phiên bản {r.meta.versionId}
-        </p>
-      </div>
-      <dl className="grid gap-4 sm:grid-cols-2">
-        <Field label="Thời gian">{formatDateTime(r.issued)}</Field>
-        <Field label="Người thực hiện">{r.performer.map((p) => p.display).join(", ")}</Field>
-        {r.diagnosisCode ? (
-          <Field label="Chẩn đoán (ICD-10)" className="sm:col-span-2">
-            <span className="mr-2 rounded-md bg-info-soft px-2 py-0.5 font-mono text-sm text-info">{r.diagnosisCode.code}</span>
-            {r.diagnosisCode.display}
-          </Field>
-        ) : null}
-      </dl>
+      {hideTitle ? null : (
+        <div>
+          <h3 className="text-lg font-semibold">{r.code.text}</h3>
+          <p className="text-sm text-muted-foreground">
+            {r.category.map((c) => c.display).join(", ")} · {STATUS_VI[r.status] ?? r.status} · Bản {r.meta.versionId}
+          </p>
+        </div>
+      )}
+      {hideTitle && !r.diagnosisCode ? null : (
+        <dl className="grid gap-4 sm:grid-cols-2">
+          {/* Trang chi tiết đã hiện thời gian + bác sĩ ngay dưới tiêu đề → không lặp lại. */}
+          {hideTitle ? null : (
+            <>
+              <Field label="Thời gian">{formatDateTime(r.issued)}</Field>
+              <Field label="Người thực hiện">{r.performer.map((p) => p.display).join(", ")}</Field>
+            </>
+          )}
+          {r.diagnosisCode ? (
+            <Field label="Chẩn đoán (ICD-10)" className="sm:col-span-2">
+              <span className="mr-2 rounded-md bg-info-soft px-2 py-0.5 font-mono text-sm text-info">{r.diagnosisCode.code}</span>
+              {r.diagnosisCode.display}
+            </Field>
+          ) : null}
+        </dl>
+      )}
       {r.result?.length ? (
         <section>
           <h4 className="mb-1 font-semibold">Kết quả</h4>
@@ -96,13 +105,13 @@ function DiagnosticReportView({ r }: { r: DiagnosticReport }) {
   );
 }
 
-function MedicationView({ m }: { m: MedicationRequest }) {
+function MedicationView({ m, hideTitle }: { m: MedicationRequest; hideTitle: boolean }) {
   return (
     <div className="space-y-4">
-      <div className="flex items-start gap-3">
+      <div className={cn("flex items-start gap-3", hideTitle && "hidden")}>
         <Pill className="mt-1 size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
         <div>
-          <h3 className="text-xl font-semibold">{m.medication}</h3>
+          <h3 className="text-lg font-semibold">{m.medication}</h3>
           {m.status ? <p className="text-sm text-muted-foreground">{STATUS_VI[m.status] ?? m.status}</p> : null}
         </div>
       </div>
@@ -118,6 +127,51 @@ function MedicationView({ m }: { m: MedicationRequest }) {
   );
 }
 
+/** "Mũi 2/3" hoặc "Mũi 2" khi không rõ tổng số mũi của phác đồ. */
+export function immunizationDose(i: Immunization): string | null {
+  const p = i.protocolApplied[0];
+  if (!p) return null;
+  return p.seriesDosesPositiveInt ? `Mũi ${p.doseNumberPositiveInt}/${p.seriesDosesPositiveInt}` : `Mũi ${p.doseNumberPositiveInt}`;
+}
+
+function ImmunizationView({ i, hideTitle }: { i: Immunization; hideTitle: boolean }) {
+  const p = i.protocolApplied[0];
+  const dose = immunizationDose(i);
+  const diseases = p?.targetDisease?.map((d) => d.text).join(", ");
+  const done = p?.seriesDosesPositiveInt && p.doseNumberPositiveInt >= p.seriesDosesPositiveInt;
+  return (
+    <div className="space-y-4">
+      <div className="flex items-start gap-3">
+        <Syringe className="mt-1 size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
+        <div>
+          {hideTitle ? null : <h3 className="text-lg font-semibold">{i.vaccineCode.text}</h3>}
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            {dose ? <span className="font-medium text-foreground">{dose}</span> : null}
+            {done ? <Badge variant="success">Đủ mũi theo phác đồ</Badge> : null}
+          </p>
+        </div>
+      </div>
+      <dl className="grid gap-4 sm:grid-cols-2">
+        {diseases ? <Field label="Phòng bệnh">{diseases}</Field> : null}
+        <Field label="Ngày tiêm">{formatDate(i.occurrenceDateTime)}</Field>
+        {i.lotNumber ? <Field label="Số lô vắc xin">{i.lotNumber}</Field> : null}
+        {i.performer.length ? <Field label="Nơi tiêm">{i.performer.map((p) => p.display).join(" · ")}</Field> : null}
+        {i.note ? <Field label="Lời dặn" className="sm:col-span-2">{i.note}</Field> : null}
+      </dl>
+    </div>
+  );
+}
+
+/** Danh sách trống: "chưa rõ" được tô cảnh báo để bác sĩ cấp cứu không hiểu nhầm thành "không có". */
+export function EmptyListNote({ s, list, className }: { s: EmergencySummary; list: EmergencyList; className?: string }) {
+  const reason = emptyReasonOf(s, list);
+  return (
+    <p className={cn(reason === "UNKNOWN" ? "font-medium text-[#9A3412]" : "text-muted-foreground", className)}>
+      {EMERGENCY_EMPTY_TEXT_VI[list][reason]}
+    </p>
+  );
+}
+
 export function EmergencySummaryView({ s, emphasize = false }: { s: EmergencySummary; emphasize?: boolean }) {
   return (
     <div className="space-y-5">
@@ -127,7 +181,7 @@ export function EmergencySummaryView({ s, emphasize = false }: { s: EmergencySum
         </span>
         <div>
           <p className="text-sm text-muted-foreground">Nhóm máu</p>
-          <p className="text-3xl font-semibold text-destructive">{s.bloodType}</p>
+          <p className="text-stat font-semibold text-destructive">{s.bloodType}</p>
         </div>
       </div>
       <section>
@@ -145,7 +199,7 @@ export function EmergencySummaryView({ s, emphasize = false }: { s: EmergencySum
             ))}
           </ul>
         ) : (
-          <p className="text-muted-foreground">Không ghi nhận dị ứng.</p>
+          <EmptyListNote s={s} list="allergies" />
         )}
       </section>
       <section>
@@ -162,7 +216,7 @@ export function EmergencySummaryView({ s, emphasize = false }: { s: EmergencySum
             ))}
           </ul>
         ) : (
-          <p className="text-muted-foreground">Không ghi nhận bệnh nền.</p>
+          <EmptyListNote s={s} list="chronicConditions" />
         )}
       </section>
       <section>
@@ -179,7 +233,7 @@ export function EmergencySummaryView({ s, emphasize = false }: { s: EmergencySum
             ))}
           </ul>
         ) : (
-          <p className="text-muted-foreground">Không có thuốc đang dùng.</p>
+          <EmptyListNote s={s} list="activeMedications" />
         )}
       </section>
       {s.emergencyContact ? (
@@ -201,13 +255,16 @@ export function EmergencySummaryView({ s, emphasize = false }: { s: EmergencySum
 }
 
 /** Hiển thị tài nguyên HL7 FHIR R4 dưới dạng dễ đọc cho bác sĩ / bệnh nhân. */
-export function FhirRecordView({ resource }: { resource: unknown }) {
+/** `hideTitle`: trang đã có tiêu đề hồ sơ ở đầu trang (cổng bác sĩ) → không lặp lại tên hồ sơ trong thân. */
+export function FhirRecordView({ resource, hideTitle = false }: { resource: unknown; hideTitle?: boolean }) {
   const r = resource as { resourceType?: string };
   switch (r?.resourceType) {
     case "DiagnosticReport":
-      return <DiagnosticReportView r={resource as DiagnosticReport} />;
+      return <DiagnosticReportView r={resource as DiagnosticReport} hideTitle={hideTitle} />;
     case "MedicationRequest":
-      return <MedicationView m={resource as MedicationRequest} />;
+      return <MedicationView m={resource as MedicationRequest} hideTitle={hideTitle} />;
+    case "Immunization":
+      return <ImmunizationView i={resource as Immunization} hideTitle={hideTitle} />;
     case "Bundle":
       return <EmergencySummaryView s={resource as EmergencySummary} />;
     default:
@@ -224,6 +281,11 @@ export function fhirTitle(resource: unknown): string | null {
   const r = resource as { resourceType?: string; code?: { text?: string }; medication?: string; bloodType?: string } | null;
   if (r?.resourceType === "DiagnosticReport") return r.code?.text ?? null;
   if (r?.resourceType === "MedicationRequest") return r.medication ?? null;
-  if (r?.resourceType === "Bundle") return `Gói thông tin cấp cứu · Nhóm máu ${r.bloodType ?? "?"}`;
+  if (r?.resourceType === "Immunization") {
+    const i = resource as Immunization;
+    const dose = immunizationDose(i);
+    return dose ? `${i.vaccineCode?.text} · ${dose}` : i.vaccineCode?.text ?? null;
+  }
+  if (r?.resourceType === "Bundle") return `Thông tin cấp cứu · Nhóm máu ${r.bloodType ?? "?"}`;
   return null;
 }

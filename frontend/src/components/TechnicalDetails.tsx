@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Check, ChevronDown, Copy, Cpu } from "lucide-react";
+import { Check, ChevronDown, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
@@ -39,14 +39,26 @@ function CopyButton({ value }: { value: string }) {
 }
 
 /**
- * Mục mở rộng "Xem chi tiết kỹ thuật (Blockchain)" — nơi DUY NHẤT hiển thị TxHash, Merkle Proof, chữ ký số…
+ * Mục mở rộng "Xem chi tiết kiểm chứng kỹ thuật" — nơi DUY NHẤT hiển thị TxHash, Merkle Proof, chữ ký số…
  * (nguyên tắc Zero Crypto Jargon ở giao diện chính).
  */
-export function TechnicalDetails({ rows, title = "Xem chi tiết kỹ thuật (Blockchain)", className, defaultOpen = false }: { rows: TechRow[]; title?: string; className?: string; defaultOpen?: boolean }) {
+export function TechnicalDetails({
+  rows,
+  title = "Xem chi tiết kiểm chứng kỹ thuật",
+  className,
+  defaultOpen = false,
+  children,
+}: {
+  rows: TechRow[];
+  title?: string;
+  className?: string;
+  defaultOpen?: boolean;
+  /** Nội dung thêm dưới bảng (vd mã QR kiểm chứng). */
+  children?: ReactNode;
+}) {
   return (
-    <Collapsible defaultOpen={defaultOpen} className={cn("rounded-xl border bg-card", className)}>
-      <CollapsibleTrigger className="group flex min-h-11 w-full items-center gap-2 rounded-xl px-4 py-3 text-left text-sm font-semibold text-muted-foreground hover:bg-accent hover:text-accent-foreground">
-        <Cpu className="size-4" aria-hidden />
+    <Collapsible defaultOpen={defaultOpen} className={cn("rounded-[14px] border border-dashed border-input bg-transparent data-[state=open]:border-solid data-[state=open]:bg-card", className)}>
+      <CollapsibleTrigger className="group flex min-h-12 w-full items-center gap-2 rounded-[14px] px-4 py-3 text-left text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground">
         <span className="flex-1">{title}</span>
         <ChevronDown className="size-4 transition-transform duration-200 group-data-[state=open]:rotate-180" aria-hidden />
       </CollapsibleTrigger>
@@ -58,7 +70,7 @@ export function TechnicalDetails({ rows, title = "Xem chi tiết kỹ thuật (B
               <dd className="flex min-w-0 items-start gap-1">
                 <span
                   className={cn(
-                    "break-anywhere min-w-0 flex-1 font-mono text-[13px] leading-relaxed",
+                    "break-anywhere min-w-0 flex-1 font-mono text-caption leading-relaxed",
                     row.ok === true && "text-success",
                     row.ok === false && "text-destructive",
                   )}
@@ -70,6 +82,7 @@ export function TechnicalDetails({ rows, title = "Xem chi tiết kỹ thuật (B
             </div>
           ))}
         </dl>
+        {children ? <div className="border-t p-4">{children}</div> : null}
       </CollapsibleContent>
     </Collapsible>
   );
