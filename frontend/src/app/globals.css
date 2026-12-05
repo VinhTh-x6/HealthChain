@@ -16,7 +16,6 @@
   --primary-hover: #115e59;
   --primary-foreground: #ffffff;
   --primary-soft: #ccfbf1;
-  --accent-teal: #0d9488;
   --secondary: #f1f5f9;
   --secondary-foreground: #0f172a;
   --muted: #f1f5f9;
@@ -37,6 +36,29 @@
   --input: #cbd5e1;
   --ring: #0f766e;
   --radius: 0.75rem;
+
+  /*
+   * Thang cỡ chữ dùng chung (6 bậc). Cổng nhân viên dày đặc thông tin trên desktop; Cổng Bệnh nhân
+   * (`.portal-patient`) tăng một bậc cho người lớn tuổi. Component chỉ dùng: text-caption · text-sm ·
+   * text-base · text-lg (tiêu đề mục) · text-title (tiêu đề trang) · text-stat (số liệu lớn).
+   */
+  --fs-caption: 13px;
+  --fs-sm: 14px;
+  --fs-body: 15px;
+  --fs-title: 22px;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --fs-title: 26px;
+  }
+}
+
+.portal-patient {
+  --fs-caption: 14px;
+  --fs-sm: 15px;
+  --fs-body: 16px;
+  font-size: var(--fs-body);
 }
 
 @theme inline {
@@ -53,7 +75,6 @@
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-soft: var(--primary-soft);
-  --color-accent-teal: var(--accent-teal);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -74,10 +95,28 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
+  --text-caption: var(--fs-caption);
+  --text-caption--line-height: 1.45;
+  --text-sm: var(--fs-sm);
+  --text-sm--line-height: 1.5;
+  --text-base: var(--fs-body);
+  --text-base--line-height: 1.6;
+  --text-lg: 18px;
+  --text-lg--line-height: 1.4;
+  --text-title: var(--fs-title);
+  --text-title--line-height: 1.25;
+  --text-stat: 28px;
+  --text-stat--line-height: 1.15;
+
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* Đang khôi phục phiên trên trang chủ (xem RESTORING_SCRIPT trong app/layout.tsx): chưa vẽ trang giới thiệu. */
+html[data-restoring] .landing {
+  visibility: hidden;
 }
 
 @layer base {
@@ -90,7 +129,7 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-size: 16px;
+    font-size: var(--fs-body);
     line-height: 1.6;
   }
   button:not(:disabled),
@@ -99,6 +138,14 @@
   label[for],
   summary {
     cursor: pointer;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-ring;
@@ -137,4 +184,9 @@
   .no-print {
     display: none !important;
   }
+}
+
+/* Trang đã có nút Demo trên thanh đầu trang thì không hiện thêm nút nổi. */
+body:has([data-demo-inline]) [data-demo-floating] {
+  display: none !important;
 }
