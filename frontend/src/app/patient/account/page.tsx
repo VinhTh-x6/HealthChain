@@ -1,79 +1,42 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, CircleDashed, KeyRound, MonitorX, ShieldCheck } from "lucide-react";
+import { CheckCircle2, ChevronRight, CircleDashed, FileText, KeyRound, LifeBuoy, LockKeyhole, LogOut, QrCode, ScanLine, ShieldCheck, Smartphone } from "lucide-react";
 import { toast } from "sonner";
+import { Avatar } from "@/components/Avatar";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { QrCard } from "@/components/QrCard";
-import { PageHeader } from "@/components/states";
 import { TechnicalDetails } from "@/components/TechnicalDetails";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { errorMessage } from "@/lib/api/client";
 import * as api from "@/lib/api/endpoints";
-import type { ShareType } from "@/lib/api/types";
 import { wipe } from "@/lib/crypto/encoding";
-import { unwrapMasterKeyWithPassword } from "@/lib/crypto/keyBundle";
-import { formatShareForQr, splitMasterKey } from "@/lib/crypto/recovery";
-import { formatDate } from "@/lib/format";
-import { patientQrValue } from "@/lib/navigation";
-import { hasPasswordUnlock, useSession, useUnlocked } from "@/lib/session/SessionProvider";
+import { openKeyBundle } from "@/lib/crypto/keyBundle";
+import { createRecoverySet, formatShareForQr, recoverMasterKey } from "@/lib/crypto/recovery";
+import { formatDate, GENDER_VI } from "@/lib/format";
+import { sharesFromPassword, useSession, useUnlocked } from "@/lib/session/SessionProvider";
+import { cn } from "@/lib/utils";
 
-const SHARE_ROWS: Array<{ type: ShareType | "DEVICE"; label: string; hint: string }> = [
-  { type: "DEVICE", label: "Mảnh 1 & 2 — bạn tự giữ", hint: "Mã QR bạn đã tải / in khi đăng ký. Hệ thống không lưu." },
-  { type: "CUSTODY_MASTER", label: "Mảnh 3 — hệ thống giữ hộ", hint: "Chỉ nhả ra khi bạn nhập đúng mật khẩu." },
-  { type: "EMERGENCY_NODE_1", label: "Khóa cấp cứu — điểm lưu ký 1", hint: "Dùng khi 2 bác sĩ cùng xác nhận cấp cứu." },
-  { type: "EMERGENCY_NODE_2", label: "Khóa cấp cứu — điểm lưu ký 2", hint: "Dùng khi 2 bác sĩ cùng xác nhận cấp cứu." },
-];
-
-function StatusRow({ ok, label, hint }: { ok: boolean | null; label: string; hint: string }) {
-  return (
-    <li className="flex items-start gap-3 py-3">
-      {ok ? (
-        <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" aria-label="Đã thiết lập" />
-      ) : ok === false ? (
-        <CircleDashed className="mt-0.5 size-5 shrink-0 text-warning" aria-label="Chưa thiết lập" />
-      ) : (
-        <KeyRound className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
-      )}
-      <div className="min-w-0">
-        <p className="font-medium">{label}</p>
-        <p className="text-sm text-muted-foreground">{hint}</p>
-      </div>
-    </li>
-  );
-}
-
-/** Tạo lại bộ 3 mảnh khôi phục (chỉ khi tài khoản mở khóa được bằng mật khẩu → lấy lại được khóa gốc). */
-function RegenerateShares() {
+/** Tạo mã QR khôi phục mới (kèm bộ mảnh mới) — mã cũ, kể cả bản đã in, hết hiệu lực. */
+function RegenerateRecoveryCode() {
   const { user } = useUnlocked();
   const { refreshUser } = useSession();
   const [password, setPassword] = useState("");
-  const [shares, setShares] = useState<[string, string] | null>(null);
+  const [qrShare, setQrShare] = useState<string | null>(null);
 
-  if (!hasPasswordUnlock(user)) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        Bộ mảnh khôi phục của bạn được tạo khi đăng ký. Nếu làm mất một mảnh, bạn vẫn khôi phục được bằng 2 mảnh còn lại tại trang “Khôi phục tài khoản”.
-      </p>
-    );
-  }
-
-  if (shares) {
+  if (qrShare) {
     return (
       <div className="space-y-4">
-        <p className="rounded-lg bg-warning-soft p-3 text-[15px]">
-          Đây là bộ mảnh <strong>mới</strong> — bộ cũ đã hết hiệu lực. Hãy tải / in cả hai và cất ở hai nơi khác nhau.
+        <p className="rounded-lg bg-warning-soft p-3 text-base">
+          Đây là mã <strong>mới</strong>. Mã cũ đã hết hiệu lực. Hãy in ra hoặc lưu ảnh ở nơi an toàn.
         </p>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <QrCard value={formatShareForQr(shares[0])} title="Mảnh 1" fileName="manh-khoi-phuc-1" size={180} />
-          <QrCard value={formatShareForQr(shares[1])} title="Mảnh 2" fileName="manh-khoi-phuc-2" size={180} />
-        </div>
-        <Button variant="outline" className="w-full" onClick={() => setShares(null)}>
-          Tôi đã lưu cả hai mảnh
+        <QrCard value={formatShareForQr(qrShare)} title="Mã QR khôi phục" fileName="healthchain-ma-khoi-phuc" size={200} />
+        <Button variant="outline" className="w-full" onClick={() => setQrShare(null)}>
+          Tôi đã lưu mã mới
         </Button>
       </div>
     );
@@ -83,23 +46,26 @@ function RegenerateShares() {
     <ConfirmDialog
       trigger={
         <Button variant="outline" className="w-full sm:w-auto">
-          <KeyRound aria-hidden /> Tạo lại bộ mảnh khôi phục
+          <KeyRound aria-hidden /> Tạo mã QR khôi phục mới
         </Button>
       }
-      title="Tạo lại bộ mảnh khôi phục?"
-      description="Bộ mảnh cũ (kể cả mã QR bạn đã in) sẽ không còn dùng được. Nhập mật khẩu để xác nhận."
-      confirmLabel="Tạo bộ mới"
+      title="Tạo mã QR khôi phục mới?"
+      description="Dùng khi bạn làm mất mã cũ hoặc nghi người khác đã thấy mã. Mã cũ (kể cả bản đã in) sẽ không còn dùng được. Nhập mật khẩu để xác nhận."
+      confirmLabel="Tạo mã mới"
       onConfirm={async () => {
-        if (!user.encryptedKeyBundle) return false;
         let master: Uint8Array | null = null;
         try {
-          master = await unwrapMasterKeyWithPassword(user.encryptedKeyBundle, password);
-          const [s1, s2, s3] = splitMasterKey(master);
-          await api.setupRecovery({ custodyShare: s3 });
-          setShares([s1, s2]);
+          const shares = await sharesFromPassword(user, password);
+          if (shares.length < 2) throw new Error("Mật khẩu không đúng.");
+          master = recoverMasterKey(shares);
+          if (!user.encryptedKeyBundle) throw new Error("Tài khoản chưa có khóa bảo mật.");
+          await openKeyBundle(user.encryptedKeyBundle, master); // chắc chắn khóa đúng trước khi thay bộ mảnh
+          const set = await createRecoverySet(master, password);
+          await api.setupRecovery({ custodyShare: set.custodyShare, recoveryProof: set.recoveryProof, passwordShare: set.passwordShare });
+          setQrShare(set.qrShare);
           setPassword("");
           await refreshUser();
-          toast.success("Đã tạo bộ mảnh khôi phục mới.");
+          toast.success("Đã tạo mã QR khôi phục mới.");
         } catch (e) {
           toast.error(errorMessage(e) || "Mật khẩu không đúng.");
           return false;
@@ -118,85 +84,151 @@ function RegenerateShares() {
 
 export default function PatientAccountPage() {
   const { user } = useUnlocked();
-  const { forgetDevice } = useSession();
+  const { forgetDevice, logout } = useSession();
   const router = useRouter();
-  const have = new Set(user.recoveryShares ?? []);
+  const passwordReady = !!user.encryptedKeyBundle?.passwordShare && (user.recoveryShares ?? []).includes("CUSTODY_MASTER");
+  const qrReady = !!user.hasRecoveryCode;
+  const ready = passwordReady && qrReady;
+  const rows = [
+    {
+      icon: LockKeyhole,
+      title: "Mật khẩu đăng nhập",
+      meta: passwordReady ? "Đổi điện thoại chỉ cần đăng nhập" : "Chưa thiết lập",
+      ok: passwordReady,
+    },
+    { icon: ScanLine, title: "Mã QR khôi phục", meta: qrReady ? "Dùng khi quên mật khẩu" : "Chưa có mã", ok: qrReady },
+  ];
 
   return (
     <>
-      <PageHeader title="Tài khoản & bảo mật" description="Mã QR cá nhân, tình trạng khóa khôi phục và thiết bị đang dùng." />
-      <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">{user.fullName}</CardTitle>
-            <CardDescription>
-              {user.email} · Tham gia {formatDate(user.createdAt)}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <QrCard
-              value={patientQrValue(user.id)}
-              title="Mã QR tiếp đón"
-              subtitle="Đưa mã này cho quầy tiếp đón hoặc bác sĩ để tìm hồ sơ của bạn. Mã không chứa thông tin sức khỏe."
-              fileName="ma-qr-benh-nhan"
-              size={200}
-            />
-            <TechnicalDetails
-              rows={[
-                { label: "Mã bệnh nhân", value: user.id, copy: user.id },
-                { label: "Định danh ẩn danh (DID)", value: user.patientDidHash ?? "—", copy: user.patientDidHash },
-                { label: "Ví ký số trên thiết bị", value: user.walletAddress ?? "—", copy: user.walletAddress },
-              ]}
-            />
-          </CardContent>
-        </Card>
+      <h1 className="text-title font-bold">Tài khoản</h1>
 
-        <div className="min-w-0 space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <ShieldCheck className="size-5 text-primary" aria-hidden /> Khôi phục tài khoản (2 trong 3 mảnh)
-              </CardTitle>
-              <CardDescription>Khi mất điện thoại, bạn chỉ cần 2 trong 3 mảnh để lấy lại toàn bộ hồ sơ.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <ul className="divide-y">
-                {SHARE_ROWS.map((r) => (
-                  <StatusRow key={r.type} ok={r.type === "DEVICE" ? null : have.has(r.type)} label={r.label} hint={r.hint} />
-                ))}
-              </ul>
-              <RegenerateShares />
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <MonitorX className="size-5 text-primary" aria-hidden /> Thiết bị này
-              </CardTitle>
-              <CardDescription>
-                Khóa bảo mật đang được lưu an toàn trong trình duyệt này để bạn không phải khôi phục mỗi lần đăng nhập.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ConfirmDialog
-                trigger={
-                  <Button variant="outline" className="border-destructive/40 text-destructive hover:bg-destructive-soft hover:text-destructive">
-                    <MonitorX aria-hidden /> Quên thiết bị này
-                  </Button>
-                }
-                destructive
-                title="Quên thiết bị này?"
-                description="Khóa bảo mật sẽ bị xóa khỏi trình duyệt này. Lần sau đăng nhập trên máy này bạn cần 2 trong 3 mảnh khôi phục."
-                confirmLabel="Quên thiết bị"
-                onConfirm={async () => {
-                  await forgetDevice();
-                  router.replace("/login");
-                }}
-              />
-            </CardContent>
-          </Card>
+      <div className="lg:mt-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
+      <div className="min-w-0">
+      <section aria-label="Thông tin cá nhân" className="mt-4 overflow-hidden rounded-2xl border bg-card lg:mt-0">
+        <div className="flex items-center gap-3.5 bg-[#F0FDFA] p-4">
+          <Avatar name={user.fullName} seed={user.id} className="size-14 text-lg" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-lg font-semibold">{user.fullName}</p>
+            <p className="text-caption text-muted-foreground">Bệnh nhân · tham gia {formatDate(user.createdAt)}</p>
+          </div>
         </div>
+        <dl className="divide-y divide-muted px-4">
+          {[
+            ["Ngày sinh", user.birthDate ? formatDate(`${user.birthDate}T12:00:00`) : "Chưa có"],
+            ["Giới tính", user.gender ? GENDER_VI[user.gender] : "Chưa có"],
+            ["Email", user.email],
+          ].map(([k, v]) => (
+            <div key={k} className="grid grid-cols-[112px_minmax(0,1fr)] gap-3 py-2.5 text-sm">
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd className="truncate font-medium">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <Link href="/patient/emergency" className="mt-3 flex min-h-[60px] items-center gap-3 rounded-2xl border bg-card px-3.5 text-foreground hover:border-primary/40">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-muted text-[#334155]">
+          <QrCode className="size-5" strokeWidth={1.75} aria-hidden />
+        </span>
+        <span className="flex-1 py-2.5">
+          <span className="block text-base font-medium">Mã QR của tôi</span>
+          <span className="block text-caption text-muted-foreground">Đưa cho quầy tiếp đón hoặc bác sĩ</span>
+        </span>
+        <ChevronRight className="size-5 text-[#64748B]" strokeWidth={1.75} aria-hidden />
+      </Link>
+
+      <h2 className="mt-6 mb-2 text-base font-semibold">Khôi phục tài khoản</h2>
+      <div className="rounded-2xl border bg-card">
+        <div className={cn("flex items-center gap-2.5 rounded-t-2xl border-b border-muted p-3.5", ready ? "bg-[#F0FDF4]" : "bg-warning-soft/70")}>
+          {ready ? <CheckCircle2 className="size-5 shrink-0 text-success" aria-hidden /> : <CircleDashed className="size-5 shrink-0 text-warning" aria-hidden />}
+          <span className={cn("text-sm font-semibold", ready ? "text-[#166534]" : "text-[#92400E]")}>
+            {ready ? "Mất máy hay quên mật khẩu đều lấy lại được hồ sơ." : "Chưa thiết lập đủ. Hãy tạo mã QR khôi phục mới."}
+          </span>
+        </div>
+        {rows.map((r, i) => (
+          <div key={r.title} className={cn("flex items-center gap-3 px-3.5", i > 0 && "border-t border-muted")}>
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-muted text-[#334155]">
+              <r.icon className="size-5" strokeWidth={1.75} aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1 py-2.5">
+              <span className="block text-sm font-medium">{r.title}</span>
+              <span className="block text-caption text-muted-foreground">{r.meta}</span>
+            </span>
+            {r.ok ? <CheckCircle2 className="size-5 text-success" aria-label="Đã thiết lập" /> : null}
+          </div>
+        ))}
+        <div className="border-t border-muted p-3.5">
+          <RegenerateRecoveryCode />
+        </div>
+      </div>
+      </div>
+
+      <div className="min-w-0">
+      <h2 className="mt-6 mb-2 text-base font-semibold lg:mt-0">Thiết bị đang đăng nhập</h2>
+      <div className="flex items-center gap-3 rounded-2xl border bg-card px-3.5">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-muted text-[#334155]">
+          <Smartphone className="size-5" strokeWidth={1.75} aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1 py-2.5">
+          <span className="block text-sm font-medium">Thiết bị này</span>
+          <span className="block text-caption text-success">Đang dùng · tự mở hồ sơ khi đăng nhập</span>
+        </span>
+        <ConfirmDialog
+          trigger={
+            <button
+              type="button"
+              className="min-h-11 shrink-0 rounded-[10px] border border-[#FECACA] bg-card px-3 text-caption font-medium text-[#B91C1C] hover:bg-destructive-soft"
+            >
+              Quên thiết bị này
+            </button>
+          }
+          destructive
+          title="Quên thiết bị này?"
+          description="Máy này sẽ không tự mở hồ sơ của bạn nữa. Lần sau đăng nhập trên máy này, bạn cần nhập lại mật khẩu."
+          confirmLabel="Quên thiết bị"
+          onConfirm={async () => {
+            await forgetDevice();
+            router.replace("/login");
+          }}
+        />
+      </div>
+
+      <TechnicalDetails
+        className="mt-4"
+        rows={[
+          { label: "Mã bệnh nhân", value: user.id, copy: user.id },
+          { label: "Định danh ẩn danh (DID)", value: user.patientDidHash ?? "—", copy: user.patientDidHash },
+          { label: "Ví ký số trên thiết bị", value: user.walletAddress ?? "—", copy: user.walletAddress },
+        ]}
+      />
+
+      <h2 className="mt-6 mb-2 text-base font-semibold">Trợ giúp và quy định</h2>
+      <nav aria-label="Trợ giúp và quy định" className="divide-y rounded-2xl border bg-card">
+        {[
+          { href: "/help", label: "Trợ giúp", icon: LifeBuoy },
+          { href: "/privacy", label: "Chính sách quyền riêng tư", icon: ShieldCheck },
+          { href: "/terms", label: "Điều khoản sử dụng", icon: FileText },
+        ].map((l) => (
+          <Link key={l.href} href={l.href} className="flex min-h-12 items-center gap-3 px-3.5 text-sm font-medium hover:bg-muted/60 first:rounded-t-2xl last:rounded-b-2xl">
+            <l.icon className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
+            <span className="flex-1">{l.label}</span>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          </Link>
+        ))}
+      </nav>
+
+      <button
+        type="button"
+        onClick={() => {
+          logout();
+          router.replace("/login");
+        }}
+        className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-base font-semibold text-[#B91C1C] hover:bg-destructive-soft"
+      >
+        <LogOut className="size-5" aria-hidden /> Đăng xuất
+      </button>
+      </div>
       </div>
     </>
   );
