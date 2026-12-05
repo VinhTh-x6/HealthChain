@@ -6,17 +6,16 @@ import { useRouter } from "next/navigation";
 import useSWR, { useSWRConfig } from "swr";
 import { ArrowLeft, FilePenLine, KeyRound, Loader2, Lock } from "lucide-react";
 import { toast } from "sonner";
-import { FhirRecordForm } from "@/components/records/FhirRecordForm";
+import { FhirRecordForm, formSectionCount, Section } from "@/components/records/FhirRecordForm";
 import { AttachmentField, IssueList } from "@/components/records/RecordFormParts";
 import { DetailSkeleton, EmptyState, ErrorState, PageHeader } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { errorMessage } from "@/lib/api/client";
 import * as api from "@/lib/api/endpoints";
 import type { HealthRecordDto, PatientLookup } from "@/lib/api/types";
-import { buildFhirResource, formStateFromResource, newFhirId, type FormCategory, type RecordFormState } from "@/lib/fhirForm";
+import { buildFhirResource, fhirIdPrefix, formStateFromResource, newFhirId, type FormCategory, type RecordFormState } from "@/lib/fhirForm";
 import { categoryLabel } from "@/lib/format";
 import { useDecryptedRecord } from "@/lib/hooks/useDecryptedRecord";
 import { attachmentError, encryptForUpload, performerContext } from "@/lib/recordSubmit";
@@ -53,7 +52,7 @@ function AmendForm({
     const built = buildFhirResource(initial.category, form, {
       ...performerContext(user),
       patientDidHash: patient.patientDidHash,
-      fhirId: initial.fhirId ?? newFhirId(initial.category === "PRESCRIPTION" ? "rx" : "dr"),
+      fhirId: initial.fhirId ?? newFhirId(fhirIdPrefix(initial.category)),
       version: record.version + 1,
       amended: true,
     });
@@ -67,7 +66,7 @@ function AmendForm({
       // encryptForUpload luôn sinh DEK MỚI (Key Rotation) — người từng được chia sẻ bản cũ không đọc được bản mới.
       const payload = await encryptForUpload({ resource: built.resource, patientPublicKey: patient.rsaPublicKey, user, keys, file });
       const { record: created } = await api.amendRecord(record.id, { ...payload, amendmentReason: reason.trim() });
-      toast.success(`Đã tạo bản đính chính v${created.version}.`);
+      toast.success(`Đã tạo bản đính chính (bản ${created.version}).`);
       await Promise.all([mutate(["record", record.id]), mutate((k) => Array.isArray(k) && k[0] === "records:doctor")]);
       router.push(`/doctor/records/${created.id}`);
     } catch (e) {
@@ -85,25 +84,23 @@ function AmendForm({
         void submit();
       }}
     >
-      <Card className="border-info/30 bg-info-soft/40 py-4">
-        <CardContent className="space-y-1 text-[15px]">
+      <div className="space-y-1 rounded-2xl border border-[#BAE6FD] bg-[#F0F9FF] p-4 text-base">
           <p>
-            Bệnh nhân <strong>{record.patient.fullName}</strong> · {categoryLabel(initial.category)} · đang ở phiên bản <strong>v{record.version}</strong>
+            Bệnh nhân <strong>{record.patient.fullName}</strong> · {categoryLabel(initial.category)} · hiện là <strong>bản {record.version}</strong>
           </p>
           <p className="flex items-start gap-1.5 text-muted-foreground">
             <KeyRound className="mt-0.5 size-4 shrink-0 text-info" aria-hidden />
-            Bản v{record.version + 1} được mã hóa bằng khóa hoàn toàn mới. Bản cũ vẫn được lưu nguyên vẹn để đối chiếu, không bị ghi đè.
+            Bản {record.version + 1} được mã hóa bằng khóa hoàn toàn mới. Bản cũ vẫn được lưu nguyên vẹn để đối chiếu, không bị ghi đè.
           </p>
           {initial.category === "EMERGENCY_SUMMARY" ? (
-            <p className="text-warning">Sau khi cập nhật Gói sinh tồn, hãy nhắc bệnh nhân bấm “Làm mới khóa cấp cứu” trên ứng dụng.</p>
+            <p className="text-[#92400E]">Sau khi cập nhật thông tin cấp cứu, hãy nhắc bệnh nhân bấm “Làm mới khóa cấp cứu” trên ứng dụng.</p>
           ) : null}
-        </CardContent>
-      </Card>
+      </div>
 
-      <Card>
-        <CardContent className="space-y-1.5">
-          <Label htmlFor="amend-reason">
-            Lý do đính chính <span className="text-destructive">*</span>
+      <Section num={1} title="Lý do đính chính">
+        <div className="space-y-1.5">
+          <Label htmlFor="amend-reason" className="sr-only">
+            Lý do đính chính
           </Label>
           <Textarea
             id="amend-reason"
@@ -120,26 +117,24 @@ function AmendForm({
           ) : (
             <p className="text-sm text-muted-foreground">Lý do được lưu kèm phiên bản mới và hiển thị cho bệnh nhân.</p>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </Section>
 
-      <FhirRecordForm category={initial.category} value={form} onChange={setForm} />
+      <FhirRecordForm category={initial.category} value={form} onChange={setForm} startAt={2} />
 
-      <Card>
-        <CardContent className="space-y-2">
-          <AttachmentField file={file} onChange={setFile} />
-          {record.hasAttachment ? <p className="text-sm text-muted-foreground">Tệp đính kèm của bản cũ không tự chuyển sang bản mới — hãy đính kèm lại nếu cần.</p> : null}
-        </CardContent>
-      </Card>
+      <Section num={2 + formSectionCount(initial.category)} title={<>Tệp đính kèm <span className="text-sm font-normal text-muted-foreground">(không bắt buộc)</span></>}>
+        <AttachmentField file={file} onChange={setFile} />
+        {record.hasAttachment ? <p className="text-sm text-muted-foreground">Tệp đính kèm của bản cũ không tự chuyển sang bản mới. Hãy đính kèm lại nếu cần.</p> : null}
+      </Section>
 
       <IssueList issues={issues} />
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button asChild variant="outline" size="lg">
+        <Button asChild variant="outline" size="lg" className="rounded-xl">
           <Link href={`/doctor/records/${record.id}`}>Hủy</Link>
         </Button>
-        <Button type="submit" size="lg" disabled={busy || !!attachmentError(file)}>
-          {busy ? <Loader2 className="animate-spin" aria-hidden /> : <FilePenLine aria-hidden />} Ký số & tạo v{record.version + 1}
+        <Button type="submit" size="lg" className="rounded-xl font-semibold" disabled={busy || !!attachmentError(file)}>
+          {busy ? <Loader2 className="animate-spin" aria-hidden /> : <FilePenLine aria-hidden />} Ký số & tạo bản {record.version + 1}
         </Button>
       </div>
     </form>
@@ -155,7 +150,7 @@ export default function AmendRecordPage({ params }: { params: Promise<{ id: stri
   const dec = useDecryptedRecord(record);
 
   const back = (
-    <Link href={`/doctor/records/${id}`} className="inline-flex min-h-11 items-center gap-2 text-[15px] font-medium text-primary hover:underline">
+    <Link href={`/doctor/records/${id}`} className="inline-flex min-h-11 items-center gap-2 text-base font-medium text-primary hover:underline">
       <ArrowLeft className="size-4" aria-hidden /> Quay lại hồ sơ
     </Link>
   );
@@ -176,7 +171,7 @@ export default function AmendRecordPage({ params }: { params: Promise<{ id: stri
           record.nextRecordId
             ? "Hồ sơ đã có bản đính chính mới hơn — hãy đính chính phiên bản mới nhất."
             : record.anchorStatus === "SHREDDED"
-              ? "Hồ sơ đã bị tiêu hủy."
+              ? "Hồ sơ đã bị hủy."
               : "Chỉ cơ sở y tế tạo hồ sơ mới được đính chính."
         }
       />
@@ -195,7 +190,7 @@ export default function AmendRecordPage({ params }: { params: Promise<{ id: stri
   return (
     <div className="space-y-4">
       {back}
-      <PageHeader title="Đính chính hồ sơ" description="Tạo phiên bản mới thay vì sửa đè — toàn bộ lịch sử thay đổi được bảo toàn." />
+      <PageHeader title="Đính chính hồ sơ" description="Tạo phiên bản mới thay vì sửa đè. Toàn bộ lịch sử thay đổi được giữ lại." />
       {body}
     </div>
   );
