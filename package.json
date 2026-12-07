@@ -16,19 +16,33 @@
     "ws": "^8.23.0"
   },
   "scripts": {
+    "demo": "node scripts/demo-stack.mjs",
+    "demo:prod": "node scripts/demo-stack.mjs --prod",
+    "demo:api": "node scripts/demo-stack.mjs --no-frontend",
     "build": "npm run build --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present",
     "build:shared": "npm run build --workspace=shared",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspace=frontend",
+    "test": "npm run test --workspaces --if-present",
+    "test:all": "npm run test:shared && npm run test:contracts && npm run build --workspace=backend && npm run test:backend && npm run build --workspace=frontend && npm run lint --workspace=frontend && npm run test:frontend",
     "test:shared": "npm run test --workspace=shared",
-    "bench:shared": "npm run bench --workspace=shared",
+    "test:contracts": "npm run test --workspace=contracts",
+    "test:backend": "npm run test --workspace=backend",
+    "test:frontend": "npm run test --workspace=frontend",
+    "chain:node": "npm run node --workspace=contracts",
+    "chain:deploy": "npm run deploy:local --workspace=contracts",
+    "deploy:sepolia": "npm run deploy:sepolia --workspace=contracts",
+    "deploy:amoy": "npm run deploy:amoy --workspace=contracts",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "db:logs": "docker compose logs -f postgres",
     "db:migrate": "npm run prisma:deploy --workspace=backend",
     "db:seed": "npm run db:seed --workspace=backend",
     "dev:backend": "npm run dev --workspace=backend",
-    "test:backend": "npm run test --workspace=backend",
-    "bench:concurrency": "npm run bench:concurrency --workspace=backend"
+    "dev:frontend": "npm run dev --workspace=frontend",
+    "bench:shared": "npm run bench --workspace=shared",
+    "bench:gas": "npm run bench:gas --workspace=contracts",
+    "bench:concurrency": "npm run bench:concurrency --workspace=backend",
+    "bench:all": "npm run bench:shared && npm run bench:gas && npm run bench:concurrency"
   }
 }

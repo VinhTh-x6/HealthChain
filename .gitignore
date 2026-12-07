@@ -40,3 +40,7 @@ backend/src/generated/
 backend/prisma/demo-output/
 backend/bench/results/
 backend/test/.runtime/
+
+# Phase 5: benchmark gas
+contracts/bench/results/
+__pycache__/
