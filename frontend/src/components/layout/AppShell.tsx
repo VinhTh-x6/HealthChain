@@ -4,11 +4,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import useSWR from "swr";
-import { Menu, ShieldPlus } from "lucide-react";
+import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { DemoRoleSwitcher } from "@/components/DemoRoleSwitcher";
-import { Logo } from "@/components/layout/Logo";
+import { Logo, LogoMark } from "@/components/layout/Logo";
 import { NAV, PORTAL_TITLE, isActive, portalTitle, type NavItem, type Portal } from "@/components/layout/nav";
 import { DEMO_MODE } from "@/lib/api/client";
 import * as api from "@/lib/api/endpoints";
@@ -131,11 +131,9 @@ function BottomNav({ items, pathname }: { items: NavItem[]; pathname: string }) 
 function DarkLogo({ portal, title }: { portal: Exclude<Portal, "patient">; title: string }) {
   return (
     <Link href={`/${portal}`} className="flex min-h-11 items-center gap-2.5 rounded-lg px-2" aria-label="HealthChain — Trang đầu của cổng">
-      <span className="flex size-9 items-center justify-center rounded-[10px] bg-[#2DD4BF] text-[#134E4A]">
-        <ShieldPlus className="size-5" aria-hidden />
-      </span>
+      <LogoMark tone="dark" className="size-9" />
       <span className="leading-tight">
-        <span className="block font-bold text-white">HealthChain</span>
+        <span className="block text-lg font-semibold tracking-tight text-white">HealthChain</span>
         <span className={cn("block text-caption", DARK[portal].sub)}>{title}</span>
       </span>
     </Link>

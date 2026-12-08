@@ -3,7 +3,8 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { KeyRound, Loader2, LockKeyhole, ShieldPlus } from "lucide-react";
+import { KeyRound, Loader2, LockKeyhole } from "lucide-react";
+import { LogoMark } from "@/components/layout/Logo";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,9 +19,7 @@ function FullPageLoading() {
   return (
     <div className="flex min-h-dvh items-center justify-center" aria-busy="true">
       <div className="flex flex-col items-center gap-4">
-        <span className="flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-          <ShieldPlus className="size-6" aria-hidden />
-        </span>
+        <LogoMark className="size-12" />
         <Skeleton className="h-3 w-40" />
         <span className="sr-only">Đang tải</span>
       </div>
