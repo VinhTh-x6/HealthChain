@@ -1,6 +1,6 @@
 import { ZeroHash, id } from "ethers";
 
-/** Vai trò người dùng ở tầng ứng dụng (bảng `users.role`, SPEC §6). */
+/** Vai trò người dùng ở tầng ứng dụng (bảng `users.role`). */
 export const UserRole = {
   ADMIN: "ADMIN",
   FACILITY_ADMIN: "FACILITY_ADMIN",

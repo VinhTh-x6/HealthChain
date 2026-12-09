@@ -31,7 +31,7 @@ export const EmergencyContactSchema = z.strictObject({
 });
 
 /**
- * Gói sinh tồn `EMERGENCY_SUMMARY` (FHIR R4 `Bundle` type `collection`, SPEC §3.3 & §4).
+ * Gói sinh tồn `EMERGENCY_SUMMARY` (FHIR R4 `Bundle` type `collection`).
  * Dùng `strictObject` ở mọi cấp: CHỈ chấp nhận nhóm máu, dị ứng, bệnh nền (ICD-10), thuốc đang dùng
  * và người liên hệ khẩn cấp — mọi trường thừa (chẩn đoán khác, ghi chú nhạy cảm...) đều bị từ chối.
  */

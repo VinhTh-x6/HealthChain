@@ -77,7 +77,7 @@ export const SECONDS_PER_DAY = 86_400;
 /** Shamir's Secret Sharing mặc định: 2-of-3. */
 export const SHAMIR_DEFAULT = { threshold: 2, shares: 3 } as const;
 
-/** Tham số mã hóa phía client (SPEC §3.1–3.2). */
+/** Tham số mã hóa phía client. */
 export const CRYPTO_PARAMS = {
   AES_KEY_BITS: 256,
   AES_GCM_IV_BYTES: 12,

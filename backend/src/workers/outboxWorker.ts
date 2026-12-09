@@ -617,7 +617,7 @@ export class OutboxWorker {
 
   private async housekeeping(): Promise<void> {
     const now = new Date();
-    // Consent hết hạn → hủy ngay khóa chia sẻ (SPEC §3.2 bước 5).
+    // Consent hết hạn → hủy ngay khóa chia sẻ.
     await this.prisma.wrappedKey.deleteMany({ where: { keyType: "SHARED", expiresAt: { lt: now } } });
   }
 }

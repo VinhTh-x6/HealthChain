@@ -1,5 +1,5 @@
 // =============================================================================
-// HealthChain EHR — Lược đồ PostgreSQL 16 (SPEC §6)
+// HealthChain EHR — Lược đồ PostgreSQL 16
 // 10 bảng nghiệp vụ + 1 bảng kỹ thuật (`chain_sync_state` — con trỏ Event Indexer).
 //
 // BẤT BIẾN BẢO MẬT: không cột nào chứa plaintext bệnh án hay DEK trần.
@@ -60,7 +60,7 @@ enum EmergencyReviewStatus {
   REJECTED
 }
 
-/// 4 loại theo SPEC + REGISTER_PATIENT để MỌI giao dịch Relayer đi qua một hàng đợi duy nhất
+/// 4 loại nghiệp vụ + REGISTER_PATIENT để MỌI giao dịch Relayer đi qua một hàng đợi duy nhất
 /// (nonce tuần tự, retry thống nhất). Tiêu hủy hồ sơ do Quản lý bệnh viện tự ký (client-signed tx), không qua Relayer.
 enum OutboxJobType {
   ANCHOR_RECORD

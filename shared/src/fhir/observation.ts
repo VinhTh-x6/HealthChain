@@ -11,7 +11,7 @@ export const QuantitySchema = z.strictObject({
 export type Quantity = z.infer<typeof QuantitySchema>;
 
 /**
- * Kết quả xét nghiệm (FHIR R4 `Observation`, dạng rút gọn theo SPEC §4).
+ * Kết quả xét nghiệm (FHIR R4 `Observation`, dạng rút gọn).
  * Bắt buộc có mã LOINC hợp lệ và đúng 1 trong 2 giá trị: `valueQuantity` (định lượng) hoặc `valueString` (định tính).
  */
 export const ObservationSchema = z

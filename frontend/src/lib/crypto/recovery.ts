@@ -3,7 +3,7 @@ import { buf } from "./encoding";
 import { wrapShareWithPassword, type PasswordShare } from "./keyBundle";
 
 /**
- * Master Key của bệnh nhân tách Shamir 2-of-3 (SPEC §3.1) — "mật khẩu là chính, mã QR là dự phòng":
+ * Master Key của bệnh nhân tách Shamir 2-of-3 — "mật khẩu là chính, mã QR là dự phòng":
  *  - Share 1: mã QR khôi phục bệnh nhân in/lưu — chỉ dùng khi quên mật khẩu.
  *  - Share 2: bọc bằng PBKDF2(mật khẩu), nằm trong gói khóa trên máy chủ.
  *  - Share 3: Dịch vụ lưu ký, chỉ nhả khi đăng nhập đúng mật khẩu.

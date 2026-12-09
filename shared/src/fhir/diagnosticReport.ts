@@ -27,7 +27,7 @@ export const DiagnosticReportCategorySchema = z.strictObject({
   display: z.string().trim().min(1).max(255),
 });
 
-/** Báo cáo chẩn đoán / phiếu xét nghiệm (FHIR R4 `DiagnosticReport`, dạng rút gọn theo SPEC §4). */
+/** Báo cáo chẩn đoán / phiếu xét nghiệm (FHIR R4 `DiagnosticReport`, dạng rút gọn). */
 export const DiagnosticReportSchema = z.strictObject({
   resourceType: z.literal("DiagnosticReport"),
   id: FhirIdSchema,

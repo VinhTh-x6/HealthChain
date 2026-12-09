@@ -23,7 +23,7 @@ function assertValid<S extends z.ZodType>(schema: S, value: unknown, label: stri
   return result.data;
 }
 
-/** Gói sinh tồn mẫu (SPEC §4) — CHỈ nhóm máu, dị ứng, bệnh nền, thuốc đang dùng, người liên hệ. */
+/** Gói sinh tồn mẫu — CHỈ nhóm máu, dị ứng, bệnh nền, thuốc đang dùng, người liên hệ. */
 export function sampleEmergencySummary(issuedAt: string): EmergencySummary {
   return assertValid(
     EmergencySummarySchema,
@@ -44,7 +44,7 @@ export function sampleEmergencySummary(issuedAt: string): EmergencySummary {
   );
 }
 
-/** Phiếu xét nghiệm đường huyết (SPEC §4) — dùng cho Kịch bản 1 (giả mạo DB) & 2 (chia sẻ có chọn lọc). */
+/** Phiếu xét nghiệm đường huyết — dùng cho Kịch bản 1 (giả mạo DB) & 2 (chia sẻ có chọn lọc). */
 export function sampleLabReport(fhirId: string, patientDidHash: string, issuedAt: string, glucose = 5.4): DiagnosticReport {
   return assertValid(
     DiagnosticReportSchema,

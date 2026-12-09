@@ -5,7 +5,7 @@ import { buf, randomBytes, utf8Decode, utf8Encode, wipe } from "./encoding";
 import { rsaUnwrap, rsaWrap } from "./rsa";
 
 /**
- * Quy trình SPEC §3.2 — khớp `backend/prisma/demo/clientCrypto.ts#encryptFhirRecord`:
+ * Quy trình mã hóa hồ sơ — khớp `backend/prisma/demo/clientCrypto.ts#encryptFhirRecord`:
  * Canonical JSON → SHA-256 (`dataHash`) → DEK 256-bit riêng cho từng hồ sơ → AES-256-GCM(JSON.stringify(resource))
  * → bọc DEK cho bệnh nhân, bác sĩ tạo & cơ sở lưu trữ (RSA-OAEP) → bác sĩ ký EIP-191 lên `dataHash`.
  */

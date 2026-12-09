@@ -3,7 +3,7 @@ import { fromB64, randomBytes, toB64, wipe } from "./encoding";
 import { generateRsaKeyPair, rsaUnwrap, rsaWrap } from "./rsa";
 
 /**
- * Khóa lưu trữ của cơ sở y tế (SPEC §3.2): mỗi hồ sơ lập tại cơ sở được bọc DEK thêm một bản bằng khóa công khai
+ * Khóa lưu trữ của cơ sở y tế: mỗi hồ sơ lập tại cơ sở được bọc DEK thêm một bản bằng khóa công khai
  * của cơ sở, để bác sĩ ĐANG làm việc tại cơ sở đọc được hồ sơ cơ sở lưu trữ (kể cả khi bác sĩ lập đã nghỉ).
  *
  * Khóa bí mật của cơ sở được giao riêng cho từng thành viên — khớp `backend/prisma/demo/clientCrypto.ts`:

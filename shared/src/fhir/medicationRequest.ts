@@ -15,7 +15,7 @@ export const MEDICATION_REQUEST_STATUSES = [
 
 export const MEDICATION_REQUEST_INTENTS = ["proposal", "plan", "order", "original-order", "instance-order"] as const;
 
-/** Chỉ định / đơn thuốc (FHIR R4 `MedicationRequest`, dạng rút gọn theo SPEC §4). */
+/** Chỉ định / đơn thuốc (FHIR R4 `MedicationRequest`, dạng rút gọn). */
 export const MedicationRequestSchema = z.strictObject({
   resourceType: z.literal("MedicationRequest"),
   id: FhirIdSchema.optional(),

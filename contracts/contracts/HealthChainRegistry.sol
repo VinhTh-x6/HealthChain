@@ -12,7 +12,7 @@ import {NoncesUpgradeable} from "@openzeppelin/contracts-upgradeable/utils/Nonce
 
 /**
  * @title HealthChainRegistry
- * @notice Sổ đăng ký on-chain của HealthChain EHR (SPEC §5): cơ sở y tế, bác sĩ, ràng buộc ví bệnh nhân,
+ * @notice Sổ đăng ký on-chain của HealthChain EHR: cơ sở y tế, bác sĩ, ràng buộc ví bệnh nhân,
  *         neo hash hồ sơ (đơn lẻ & Merkle Batch), Crypto-Shredding theo quyết định của cơ sở lưu trữ, chia sẻ quyền
  *         chi tiết bằng EIP-712 gasless, cấp cứu Break-Glass (mở ngay, trực lãnh đạo xác nhận sau, Quản lý hậu kiểm) có Rate Limit
  *         và nhật ký truy cập bất biến.
@@ -58,7 +58,7 @@ contract HealthChainRegistry is
 
     /// @notice Bit danh mục Gói sinh tồn (EMERGENCY_SUMMARY) — duy nhất danh mục mở bởi Break-Glass.
     uint32 public constant EMERGENCY_SUMMARY_BIT = 1;
-    /// @notice Bitmask chứa toàn bộ danh mục hợp lệ (6 danh mục, SPEC §3.4).
+    /// @notice Bitmask chứa toàn bộ danh mục hợp lệ (6 danh mục).
     uint32 public constant ALL_CATEGORIES_MASK = 63;
     /// @notice Quyền cấp cứu tự hết hạn sau 2 giờ.
     uint64 public constant EMERGENCY_ACCESS_DURATION = 2 hours;
@@ -879,7 +879,7 @@ contract HealthChainRegistry is
 
     /// @dev Khôi phục người ký từ digest EIP-712 (OZ ECDSA từ chối chữ ký malleable `s` cao / sai độ dài).
     function _checkSignature(bytes32 structHash, address expectedSigner, bytes calldata signature) private view {
-        // Cả `recovered` lẫn `err` đều được kiểm tra; chỉ bỏ qua `errArg` (giá trị gỡ lỗi) — xem SECURITY_REVIEW.md §4.
+        // Cả `recovered` lẫn `err` đều được kiểm tra; chỉ bỏ qua `errArg` (giá trị gỡ lỗi).
         // slither-disable-next-line unused-return
         (address recovered, ECDSA.RecoverError err,) =
             ECDSA.tryRecoverCalldata(_hashTypedDataV4(structHash), signature);

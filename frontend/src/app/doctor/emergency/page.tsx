@@ -51,7 +51,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 }
 
 /**
- * Mở cấp cứu (SPEC §3.3): bác sĩ chọn bệnh nhân + lý do, ký `openEmergencyAccess` → xem NGAY Gói sinh tồn
+ * Mở cấp cứu: bác sĩ chọn bệnh nhân + lý do, ký `openEmergencyAccess` → xem NGAY Gói sinh tồn
  * trong 2 giờ. Bác sĩ trực lãnh đạo xác nhận sau; Quản lý bệnh viện hậu kiểm mọi lần mở.
  */
 function OpenForm({ initialPatientId, onOpened }: { initialPatientId: string | null; onOpened: (id: string) => void }) {

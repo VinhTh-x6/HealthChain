@@ -125,7 +125,7 @@ export interface EncryptedRecord {
 }
 
 /**
- * Quy trình SPEC §3.2: Canonical JSON → SHA-256 → DEK riêng → AES-GCM → bọc DEK 3 bản (bệnh nhân, bác sĩ lập,
+ * Quy trình: Canonical JSON → SHA-256 → DEK riêng → AES-GCM → bọc DEK 3 bản (bệnh nhân, bác sĩ lập,
  * cơ sở lưu trữ) → bác sĩ ký dataHash.
  */
 export async function encryptFhirRecord(params: {

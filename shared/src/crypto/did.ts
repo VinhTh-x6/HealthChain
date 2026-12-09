@@ -11,7 +11,7 @@ export function generatePatientSalt(): string {
 }
 
 /**
- * `patientDidHash = keccak256(abi.encodePacked(cccd, userSalt))` (SPEC §3.4).
+ * `patientDidHash = keccak256(abi.encodePacked(cccd, userSalt))`.
  * Đây là định danh DUY NHẤT của bệnh nhân được phép xuất hiện on-chain — không lưu tên hay CCCD.
  */
 export function computePatientDidHash(cccd: string, salt: string): string {

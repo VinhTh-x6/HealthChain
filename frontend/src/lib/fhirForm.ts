@@ -26,7 +26,7 @@ import {
 import { randomBytes } from "@/lib/crypto/encoding";
 
 /**
- * Mô hình biểu mẫu ⇄ tài nguyên HL7 FHIR R4 (dạng rút gọn theo SPEC §4). Mọi tài nguyên được validate bằng
+ * Mô hình biểu mẫu ⇄ tài nguyên HL7 FHIR R4 (dạng rút gọn). Mọi tài nguyên được validate bằng
  * zod schema dùng chung TRƯỚC khi mã hóa — backend không đọc được nội dung nên không thể kiểm tra hộ.
  */
 export type FormCategory = "GENERAL_EXAM" | "LAB_RESULT" | "IMAGING" | "PRESCRIPTION" | "IMMUNIZATION" | "EMERGENCY_SUMMARY";

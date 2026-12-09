@@ -1,5 +1,5 @@
 /**
- * Danh mục hồ sơ sức khỏe mã hóa theo bitmask `uint32` (SPEC §3.4).
+ * Danh mục hồ sơ sức khỏe mã hóa theo bitmask `uint32`.
  * Giá trị này được lưu on-chain (`RecordAnchor.categoryBitmask`, `Consent.categoryBitmask`)
  * nên KHÔNG được đổi thứ tự bit sau khi đã triển khai.
  */

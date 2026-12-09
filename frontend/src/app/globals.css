@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 
 /*
- * Medical Trust Palette (SPEC §8.1) — mọi màu dùng qua token ngữ nghĩa, không viết hex trong component.
+ * Medical Trust Palette — mọi màu dùng qua token ngữ nghĩa, không viết hex trong component.
  * Nền #F8FAFC, thẻ trắng viền #E2E8F0, chủ đạo Teal #0F766E (hover #115E59), nhấn xanh dương nhạt #E0F2FE/#0369A1.
  */
 :root {

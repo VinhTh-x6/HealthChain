@@ -44,3 +44,7 @@ backend/test/.runtime/
 # Phase 5: benchmark gas
 contracts/bench/results/
 __pycache__/
+
+# Tài liệu nội bộ giữ trên máy: chỉ commit README
+*.md
+!README.md

@@ -9,7 +9,7 @@ import type { Performer } from "./common";
 /**
  * Xuất hồ sơ ra HL7 FHIR R4 đúng chuẩn (kiểm được bằng bộ kiểm tra chính thức của HL7).
  *
- * Bản lưu trong hệ thống là dạng rút gọn (SPEC §4) và được băm + neo lên chuỗi, nên KHÔNG đổi định dạng lưu.
+ * Bản lưu trong hệ thống là dạng rút gọn và được băm + neo lên chuỗi, nên KHÔNG đổi định dạng lưu.
  * Hàm này chỉ chuyển đổi khi cần trao đổi với hệ thống khác:
  *  - Hồ sơ thường → `Bundle` type `collection` gồm tài nguyên chính + Patient + Practitioner/Organization (+ Observation).
  *  - Gói sinh tồn → `Bundle` type `document` theo cấu trúc Bản tóm tắt bệnh nhân quốc tế (IPS):

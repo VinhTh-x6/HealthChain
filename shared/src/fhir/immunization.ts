@@ -20,7 +20,7 @@ export const ImmunizationProtocolSchema = z
     path: ["doseNumberPositiveInt"],
   });
 
-/** Một lần tiêm chủng (FHIR R4 `Immunization`, dạng rút gọn theo SPEC §4). */
+/** Một lần tiêm chủng (FHIR R4 `Immunization`, dạng rút gọn). */
 export const ImmunizationSchema = z.strictObject({
   resourceType: z.literal("Immunization"),
   id: FhirIdSchema,

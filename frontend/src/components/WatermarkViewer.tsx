@@ -5,7 +5,7 @@ import { stampNow } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /**
- * Dynamic Watermark (SPEC §8): lớp chữ chéo lặp lại phủ toàn bộ nội dung bệnh án đang xem
+ * Dynamic Watermark: lớp chữ chéo lặp lại phủ toàn bộ nội dung bệnh án đang xem
  * `BS. <tên> | <mã CSYT> | <thời gian thực> | TX: <rút gọn>` — răn đe chụp màn hình / phát tán.
  * Lớp phủ không chặn thao tác và không thể chọn / sao chép.
  */

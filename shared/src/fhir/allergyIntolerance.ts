@@ -5,7 +5,7 @@ export const ALLERGY_CRITICALITIES = ["low", "high", "unable-to-assess"] as cons
 export const ALLERGY_CATEGORIES = ["food", "medication", "environment", "biologic"] as const;
 export const ALLERGY_VERIFICATION_STATUSES = ["unconfirmed", "confirmed", "refuted", "entered-in-error"] as const;
 
-/** Dị ứng / không dung nạp (FHIR R4 `AllergyIntolerance`, dạng rút gọn theo SPEC §4). */
+/** Dị ứng / không dung nạp (FHIR R4 `AllergyIntolerance`, dạng rút gọn). */
 export const AllergyIntoleranceSchema = z.strictObject({
   resourceType: z.literal("AllergyIntolerance"),
   id: FhirIdSchema.optional(),

@@ -46,7 +46,7 @@ function Countdown({ expiresAt, onExpire }: { expiresAt: string; onExpire: () =>
 }
 
 /**
- * Break-Glass viewer (SPEC §3.3): tải 2 mảnh khóa cấp cứu đã bọc bằng khóa công khai của bác sĩ yêu cầu,
+ * Break-Glass viewer: tải 2 mảnh khóa cấp cứu đã bọc bằng khóa công khai của bác sĩ yêu cầu,
  * ghép Shamir 2-of-3 ngay trên máy → giải mã DUY NHẤT Gói sinh tồn. Nội dung bị xóa khỏi bộ nhớ khi đóng
  * hoặc khi quyền 2 giờ hết hạn.
  */
