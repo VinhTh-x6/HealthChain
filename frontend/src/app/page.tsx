@@ -56,7 +56,7 @@ export default function HomePage() {
         <section className="isolate grid items-center gap-12 lg:grid-cols-12">
           <div className="min-w-0 lg:col-span-7">
             <p className="mb-4 text-base text-primary">Liên thông giữa các bệnh viện</p>
-            <h1 className="text-balance text-4xl leading-[1.1] font-semibold tracking-[-0.02em] sm:text-5xl lg:text-[44px] xl:text-[48px]">
+            <h1 className="text-balance text-[30px] leading-[1.15] font-semibold tracking-[-0.015em] sm:text-4xl lg:text-[38px] xl:text-[40px]">
               {/* Laptop: ngắt dòng theo cụm nghĩa, không để "của / bạn," lửng giữa hai dòng. */}
               <span className="lg:block">Hồ sơ sức khỏe của bạn,</span> <span className="lg:block lg:whitespace-nowrap">đọc được ở mọi bệnh viện</span> bạn cho phép
             </h1>
