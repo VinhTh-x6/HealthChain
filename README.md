@@ -102,14 +102,14 @@ Các lệnh khác:
 | Lệnh | Tác dụng |
 |---|---|
 | `npm run test:all` | Chạy toàn bộ test |
-| `npm run e2e:setup`, `npm run e2e` | Cài và chạy E2E (cần demo đang chạy) |
+| `npm run e2e:setup`, `npm run e2e` | Cài và chạy E2E (cần Python 3.10+ và demo đang chạy) |
 | `npm run bench:all` | Chạy 3 benchmark (cần demo đang chạy) |
 | `npm run deploy:sepolia`, `deploy:amoy` | Deploy lên testnet, khóa đọc từ `.env` theo `.env.example` |
 | `npm run db:up`, `db:down`, `db:logs` | Quản lý container PostgreSQL |
 
 ## Tài khoản demo
 
-Mật khẩu chung là `Demo@2026`.
+Mật khẩu chung là `Demo@2026`. Bản demo có nút "Demo: chuyển vai trò" ở góc màn hình để đổi nhanh giữa các tài khoản.
 
 | Vai trò | Email | Ghi chú |
 |---|---|---|
@@ -170,7 +170,7 @@ E2E viết bằng Playwright, chạy trên trình duyệt thật với 5 kịch 
 | Phép đo | Kết quả |
 |---|---|
 | Neo 100 hồ sơ bằng một lô Merkle | ~76,6 nghìn gas, rẻ hơn ~206 lần so với neo từng hồ sơ |
-| Mã hóa một hồ sơ 1 MB trên trình duyệt | ~29 ms, phần lớn là bước chuẩn hóa JSON |
+| Mã hóa một hồ sơ 1 MB phía client (Web Crypto API, đo bằng Node.js) | ~29 ms, phần lớn là bước chuẩn hóa JSON |
 | 100 request tạo hồ sơ cùng lúc | 0 lỗi, p95 ~579 ms, neo xong bằng 2 giao dịch trong ~1 giây |
 
 ## Hướng phát triển
