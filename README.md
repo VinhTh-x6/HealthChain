@@ -8,9 +8,17 @@
   <img src="https://img.shields.io/badge/Solidity-0.8.24-363636?style=flat-square&logo=solidity&logoColor=white" alt="Solidity">
   <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL">
   <img src="https://img.shields.io/badge/HL7_FHIR-R4-E34F26?style=flat-square" alt="HL7 FHIR R4">
-</div>
 
-<br>
+  <p>
+    <a href="#cài-đặt"><b>Cài đặt</b></a>
+    &nbsp;·&nbsp;
+    <a href="#tài-khoản-demo"><b>Tài khoản demo</b></a>
+    &nbsp;·&nbsp;
+    <a href="#kiến-trúc"><b>Kiến trúc</b></a>
+    &nbsp;·&nbsp;
+    <a href="#kiểm-thử"><b>Kiểm thử</b></a>
+  </p>
+</div>
 
 ![Màn hình bác sĩ và cổng bệnh nhân trên điện thoại](assets/screenshots/hero.png)
 
