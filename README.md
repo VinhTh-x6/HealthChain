@@ -10,13 +10,25 @@
   <img src="https://img.shields.io/badge/HL7_FHIR-R4-E34F26?style=flat-square" alt="HL7 FHIR R4">
 
   <p>
-    <a href="#cài-đặt"><b>Cài đặt</b></a>
+    <a href="#giới-thiệu"><b>Giới thiệu</b></a>
     &nbsp;·&nbsp;
+    <a href="#tính-năng"><b>Tính năng</b></a>
+    &nbsp;·&nbsp;
+    <a href="#ảnh-chụp"><b>Ảnh chụp</b></a>
+    &nbsp;·&nbsp;
+    <a href="#công-nghệ"><b>Công nghệ</b></a>
+    &nbsp;·&nbsp;
+    <a href="#cài-đặt"><b>Cài đặt</b></a>
+    <br>
     <a href="#tài-khoản-demo"><b>Tài khoản demo</b></a>
     &nbsp;·&nbsp;
     <a href="#kiến-trúc"><b>Kiến trúc</b></a>
     &nbsp;·&nbsp;
     <a href="#kiểm-thử"><b>Kiểm thử</b></a>
+    &nbsp;·&nbsp;
+    <a href="#hiệu-năng"><b>Hiệu năng</b></a>
+    &nbsp;·&nbsp;
+    <a href="#hướng-phát-triển"><b>Hướng phát triển</b></a>
   </p>
 </div>
 
