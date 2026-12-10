@@ -166,7 +166,7 @@ function CategoryTiles({ counts, value, onChange }: { counts: Record<CategoryKey
             title={categoryLabel(k)}
             onClick={() => onChange(on ? "ALL" : k)}
             className={cn(
-              "flex min-h-14 items-center gap-3 rounded-xl border bg-card px-3 text-left text-foreground transition-colors hover:border-primary/40",
+              "flex min-h-14 items-center gap-2 rounded-xl border bg-card px-3 text-left text-foreground transition-colors hover:border-primary/40",
               "disabled:cursor-default disabled:border-dashed disabled:bg-transparent disabled:text-muted-foreground disabled:hover:border-border",
               on && "border-primary bg-primary-soft/50 text-primary-hover hover:border-primary"
             )}
