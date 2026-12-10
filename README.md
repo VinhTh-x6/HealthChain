@@ -184,6 +184,6 @@ E2E viết bằng Playwright, chạy trên trình duyệt thật với 5 kịch 
 ---
 
 <div align="center">
-  <img src="assets/logo.svg" alt="" width="32" height="32">
-  <p>Dữ liệu trong bản demo đều là dữ liệu giả lập, không phải thông tin của bệnh nhân thật.<br>Góp ý hoặc báo lỗi xin gửi qua mục <a href="https://github.com/VinhTh-x6/HealthChain/issues">Issues</a>. Cảm ơn bạn đã ghé qua!</p>
+  <p>Dữ liệu trong bản demo đều là dữ liệu giả lập, không phải thông tin của bệnh nhân thật.<br>Cảm ơn bạn đã ghé qua!</p>
+  <a href="https://github.com/VinhTh-x6/HealthChain/issues"><img src="https://img.shields.io/badge/G%C3%B3p%20%C3%BD%20%2F%20b%C3%A1o%20l%E1%BB%97i-GitHub%20Issues-0F766E?style=flat-square&logo=github&logoColor=white" alt="Góp ý hoặc báo lỗi qua GitHub Issues"></a>
 </div>
