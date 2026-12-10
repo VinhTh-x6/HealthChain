@@ -63,7 +63,7 @@ Repo là một monorepo npm workspaces gồm 4 phần:
 
 ## Cài đặt
 
-Cần Node.js 22.12 trở lên, Docker Desktop (đang mở) và các cổng 3000, 4000, 5432, 8545 còn trống.
+Cần Node.js 22.12 trở lên và Docker Desktop đã được bật sẵn (lệnh chạy demo dùng Docker để khởi động PostgreSQL). Các cổng 3000, 4000, 5432, 8545 phải còn trống.
 
 ```sh
 git clone https://github.com/VinhTh-x6/HealthChain.git
