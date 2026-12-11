@@ -29,6 +29,8 @@
     "test:contracts": "npm run test --workspace=contracts",
     "test:backend": "npm run test --workspace=backend",
     "test:frontend": "npm run test --workspace=frontend",
+    "e2e:setup": "python -m venv e2e/.venv && node scripts/e2e.mjs --setup",
+    "e2e": "node scripts/e2e.mjs",
     "chain:node": "npm run node --workspace=contracts",
     "chain:deploy": "npm run deploy:local --workspace=contracts",
     "deploy:sepolia": "npm run deploy:sepolia --workspace=contracts",

@@ -41,8 +41,10 @@ backend/prisma/demo-output/
 backend/bench/results/
 backend/test/.runtime/
 
-# Phase 5: benchmark gas
+# Phase 5: benchmark gas + E2E (Playwright)
 contracts/bench/results/
+e2e/.venv/
+e2e/artifacts/
 __pycache__/
 
 # Tài liệu nội bộ giữ trên máy: chỉ commit README
